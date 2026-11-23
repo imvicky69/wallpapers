@@ -1,8 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/storage_service.dart';
 import '../../../core/services/wallpaper_setter_service.dart';
 import '../../../core/storage/app_cache_manager.dart';
 import '../models/wallpaper_model.dart';
@@ -63,7 +63,7 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
       });
 
       if (success) {
-        HapticFeedback.heavyImpact();
+        StorageService.instance.triggerHeavyHaptic();
         // Show prominent celebratory in-modal dialog
         _showSuccessDialog(target);
       }
@@ -210,7 +210,7 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
   }
 
   void _showApplyDialog() {
-    HapticFeedback.lightImpact();
+    StorageService.instance.triggerHaptic();
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.paper,
@@ -290,7 +290,7 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
   }) {
     return InkWell(
       onTap: () {
-        HapticFeedback.lightImpact();
+        StorageService.instance.triggerHaptic();
         onTap();
       },
       borderRadius: BorderRadius.circular(16),
@@ -432,7 +432,7 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
                       ? Icons.visibility_rounded
                       : Icons.visibility_off_rounded,
                   onTap: () {
-                    HapticFeedback.lightImpact();
+                    StorageService.instance.triggerHaptic();
                     setState(() {
                       _showLockscreenOverlay = !_showLockscreenOverlay;
                     });
@@ -516,7 +516,7 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
                         width: double.infinity,
                         child: OutlinedButton.icon(
                           onPressed: () {
-                            HapticFeedback.lightImpact();
+                            StorageService.instance.triggerHaptic();
                             Navigator.of(context).pop();
                             WallpaperCropAdjusterScreen.open(context, wp);
                           },

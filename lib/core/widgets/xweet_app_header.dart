@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
+import '../services/storage_service.dart';
 
 class XweetAppHeader extends StatelessWidget {
   final VoidCallback onSettingsTap;
@@ -83,7 +83,7 @@ class XweetAppHeader extends StatelessWidget {
             ),
             child: IconButton(
               onPressed: () {
-                HapticFeedback.lightImpact();
+                StorageService.instance.triggerHaptic();
                 onSettingsTap();
               },
               icon: const Icon(

@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/storage_service.dart';
 import '../data/wallpaper_firestore_service.dart';
 import '../models/wallpaper_model.dart';
 import 'wallpaper_grid_view.dart';
@@ -133,7 +133,7 @@ class _WallpaperFeedViewState extends State<WallpaperFeedView> {
   }
 
   Future<void> _handleRefresh() async {
-    HapticFeedback.lightImpact();
+    StorageService.instance.triggerHaptic();
     await _loadInitialBatch();
   }
 
@@ -223,7 +223,7 @@ class _WallpaperFeedViewState extends State<WallpaperFeedView> {
             Center(
               child: ElevatedButton.icon(
                 onPressed: () {
-                  HapticFeedback.lightImpact();
+                  StorageService.instance.triggerHaptic();
                   _loadInitialBatch();
                 },
                 icon: const Icon(Icons.refresh_rounded, size: 18),

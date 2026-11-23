@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/storage_service.dart';
 
 /// Reusable horizontal tactile category filter chips bar
 class CategoryFilterBar extends StatelessWidget {
@@ -32,7 +32,7 @@ class CategoryFilterBar extends StatelessWidget {
           return InkWell(
             borderRadius: BorderRadius.circular(50),
             onTap: () {
-              HapticFeedback.lightImpact();
+              StorageService.instance.triggerHaptic();
               onCategorySelected(category);
             },
             child: AnimatedContainer(

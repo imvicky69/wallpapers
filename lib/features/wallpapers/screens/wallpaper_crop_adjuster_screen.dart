@@ -1,12 +1,13 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/storage_service.dart';
 import '../../../core/services/wallpaper_setter_service.dart';
 import '../../../core/storage/app_cache_manager.dart';
 import '../models/wallpaper_model.dart';
@@ -102,7 +103,7 @@ class _WallpaperCropAdjusterScreenState extends State<WallpaperCropAdjusterScree
   }
 
   void _resetFraming(double viewportWidth, double viewportHeight) {
-    HapticFeedback.lightImpact();
+    StorageService.instance.triggerHaptic();
     setState(() {
       _zoom = 1.0;
       _isInitialized = false;
@@ -152,7 +153,7 @@ class _WallpaperCropAdjusterScreenState extends State<WallpaperCropAdjusterScree
       });
 
       if (success) {
-        HapticFeedback.heavyImpact();
+        StorageService.instance.triggerHeavyHaptic();
         _showSuccessDialog(target);
       }
     } catch (e) {
@@ -280,7 +281,7 @@ class _WallpaperCropAdjusterScreenState extends State<WallpaperCropAdjusterScree
   }
 
   void _showTargetSelector() {
-    HapticFeedback.lightImpact();
+    StorageService.instance.triggerHaptic();
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.paper,
@@ -357,7 +358,7 @@ class _WallpaperCropAdjusterScreenState extends State<WallpaperCropAdjusterScree
   }) {
     return InkWell(
       onTap: () {
-        HapticFeedback.lightImpact();
+        StorageService.instance.triggerHaptic();
         onTap();
       },
       borderRadius: BorderRadius.circular(16),
@@ -475,7 +476,7 @@ class _WallpaperCropAdjusterScreenState extends State<WallpaperCropAdjusterScree
                             ? Icons.visibility_rounded
                             : Icons.visibility_off_rounded,
                         onTap: () {
-                          HapticFeedback.lightImpact();
+                          StorageService.instance.triggerHaptic();
                           setState(() {
                             _showClockOverlay = !_showClockOverlay;
                           });
