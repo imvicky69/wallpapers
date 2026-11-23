@@ -11,8 +11,9 @@ import '../../../core/services/wallpaper_setter_service.dart';
 import '../../../core/storage/app_cache_manager.dart';
 import '../models/wallpaper_model.dart';
 
-/// Interactive high-resolution wallpaper framing and crop adjuster screen
-/// Allows moving the crop across the full 4K desktop master, zoom scaling, and direct application.
+/// Professional 4K Desktop Wallpaper Framing & Crop Adjuster Screen
+/// Displays the full 16:9 desktop master, panoramic overview minimap,
+/// edge-to-edge pan controls with zero black void, and zoom selector.
 class WallpaperCropAdjusterScreen extends StatefulWidget {
   final WallpaperModel wallpaper;
 
@@ -35,49 +36,78 @@ class WallpaperCropAdjusterScreen extends StatefulWidget {
 
 class _WallpaperCropAdjusterScreenState extends State<WallpaperCropAdjusterScreen> {
   final GlobalKey _cropBoundaryKey = GlobalKey();
-  final TransformationController _transformController = TransformationController();
 
-  double _currentZoom = 1.0;
+  double _zoom = 1.0;
+  double _panX = 0.0;
+  double _panY = 0.0;
+  bool _isInitialized = false;
+
   bool _showClockOverlay = true;
   bool _isExporting = false;
   String _applyingStep = '';
 
-  @override
-  void initState() {
-    super.initState();
-    _transformController.addListener(_onTransformationChanged);
-  }
+  // Approximate desktop aspect ratio (16:9 = 1.7778)
+  static const double _desktopAspectRatio = 16.0 / 9.0;
+  // Modern phone aspect ratio (9:19.5 = 0.4615)
+  static const double _phoneAspectRatio = 9.0 / 19.5;
 
-  @override
-  void dispose() {
-    _transformController.removeListener(_onTransformationChanged);
-    _transformController.dispose();
-    super.dispose();
-  }
+  void _initCropPosition(double viewportWidth, double viewportHeight) {
+    if (_isInitialized) return;
 
-  void _onTransformationChanged() {
-    final scale = _transformController.value.getMaxScaleOnAxis();
-    if ((scale - _currentZoom).abs() > 0.05) {
-      setState(() {
-        _currentZoom = scale.clamp(1.0, 3.5);
-      });
+    final scaledHeight = viewportHeight * _zoom;
+    final scaledWidth = scaledHeight * _desktopAspectRatio;
+    final maxPanX = (scaledWidth - viewportWidth).clamp(0.0, double.infinity);
+
+    // If the backend has verified phoneCropCoords, center on that coordinate
+    final coords = widget.wallpaper.phoneCropCoords;
+    if (coords != null && coords['x'] != null) {
+      final cropX = (coords['x'] as num).toDouble();
+      // Normalized ratio in desktop image (e.g. 572 / 1672 = 0.342)
+      final ratio = cropX / 1672.0;
+      _panX = (scaledWidth * ratio).clamp(0.0, maxPanX);
+    } else {
+      // Default center crop
+      _panX = maxPanX / 2.0;
     }
+
+    _panY = 0.0;
+    _isInitialized = true;
   }
 
-  void _onZoomSliderChanged(double newZoom) {
+  void _onPanUpdate(DragUpdateDetails details, double viewportWidth, double viewportHeight) {
+    final scaledHeight = viewportHeight * _zoom;
+    final scaledWidth = scaledHeight * _desktopAspectRatio;
+    final maxPanX = (scaledWidth - viewportWidth).clamp(0.0, double.infinity);
+    final maxPanY = (scaledHeight - viewportHeight).clamp(0.0, double.infinity);
+
     setState(() {
-      _currentZoom = newZoom;
+      _panX = (_panX - details.delta.dx).clamp(0.0, maxPanX);
+      _panY = (_panY - details.delta.dy).clamp(0.0, maxPanY);
     });
-
-    _transformController.value = Matrix4.diagonal3Values(newZoom, newZoom, 1.0);
   }
 
-  void _resetFraming() {
+  void _onZoomChanged(double newZoom, double viewportWidth, double viewportHeight) {
+    final oldZoom = _zoom;
+    final scaledHeight = viewportHeight * newZoom;
+    final scaledWidth = scaledHeight * _desktopAspectRatio;
+    final maxPanX = (scaledWidth - viewportWidth).clamp(0.0, double.infinity);
+    final maxPanY = (scaledHeight - viewportHeight).clamp(0.0, double.infinity);
+
+    setState(() {
+      _zoom = newZoom.clamp(1.0, 3.0);
+      // Re-center around previous focus
+      _panX = (_panX * (newZoom / oldZoom)).clamp(0.0, maxPanX);
+      _panY = (_panY * (newZoom / oldZoom)).clamp(0.0, maxPanY);
+    });
+  }
+
+  void _resetFraming(double viewportWidth, double viewportHeight) {
     HapticFeedback.lightImpact();
     setState(() {
-      _currentZoom = 1.0;
+      _zoom = 1.0;
+      _isInitialized = false;
+      _initCropPosition(viewportWidth, viewportHeight);
     });
-    _transformController.value = Matrix4.identity();
   }
 
   Future<void> _captureAndApply(WallpaperTarget target) async {
@@ -386,263 +416,385 @@ class _WallpaperCropAdjusterScreenState extends State<WallpaperCropAdjusterScree
     return Scaffold(
       backgroundColor: AppColors.carbon,
       body: SafeArea(
-        child: Column(
-          children: [
-            // 1. Top Header Bar
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildCircleButton(
-                    icon: Icons.close_rounded,
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                  Column(
-                    children: [
-                      Text(
-                        'ADJUST FRAMING',
-                        style: GoogleFonts.outfit(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                      Text(
-                        'Pan & Zoom to position',
-                        style: GoogleFonts.outfit(
-                          fontSize: 11,
-                          color: Colors.white70,
-                        ),
-                      ),
-                    ],
-                  ),
-                  _buildCircleButton(
-                    icon: _showClockOverlay
-                        ? Icons.visibility_rounded
-                        : Icons.visibility_off_rounded,
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      setState(() {
-                        _showClockOverlay = !_showClockOverlay;
-                      });
-                    },
-                  ),
-                ],
-              ),
-            ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Viewport dimensions proportional to device height
+            final viewportHeight = (constraints.maxHeight - 230).clamp(280.0, 480.0);
+            final viewportWidth = viewportHeight * _phoneAspectRatio;
 
-            // 2. Interactive Phone Viewport (9:19.5 aspect ratio)
-            Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),
-                  child: AspectRatio(
-                    aspectRatio: 9 / 19.5,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(26),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.35),
-                          width: 2.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.5),
-                            blurRadius: 24,
-                            spreadRadius: 4,
+            _initCropPosition(viewportWidth, viewportHeight);
+
+            final scaledHeight = viewportHeight * _zoom;
+            final scaledWidth = scaledHeight * _desktopAspectRatio;
+            final maxPanX = (scaledWidth - viewportWidth).clamp(0.0, double.infinity);
+
+            // Minimap dimensions (full 16:9 desktop overview)
+            const minimapWidth = 240.0;
+            const minimapHeight = minimapWidth / _desktopAspectRatio; // 135px
+
+            final boxW = ((viewportWidth / scaledWidth) * minimapWidth).clamp(18.0, minimapWidth);
+            final boxLeft = maxPanX > 0
+                ? ((_panX / maxPanX) * (minimapWidth - boxW)).clamp(0.0, minimapWidth - boxW)
+                : 0.0;
+
+            return Column(
+              children: [
+                // 1. Top Bar
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildCircleButton(
+                        icon: Icons.close_rounded,
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                      Column(
+                        children: [
+                          Text(
+                            'ADJUST FRAMING',
+                            style: GoogleFonts.outfit(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                          Text(
+                            '4K Desktop Master (16:9)',
+                            style: GoogleFonts.outfit(
+                              fontSize: 11,
+                              color: AppColors.signalLime,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            // RepaintBoundary capturing the exact cropped viewport
-                            RepaintBoundary(
-                              key: _cropBoundaryKey,
-                              child: InteractiveViewer(
-                                transformationController: _transformController,
-                                minScale: 1.0,
-                                maxScale: 3.5,
-                                boundaryMargin: const EdgeInsets.all(double.infinity),
-                                clipBehavior: Clip.none,
-                                child: CachedNetworkImage(
-                                  imageUrl: desktopUrl,
-                                  cacheManager: AppCacheManager.instance,
-                                  fit: BoxFit.cover,
-                                  placeholder: (_, _) => Container(
-                                    color: widget.wallpaper.dominantColorParsed,
-                                    child: const Center(
-                                      child: CircularProgressIndicator(color: AppColors.signalLime),
+                      _buildCircleButton(
+                        icon: _showClockOverlay
+                            ? Icons.visibility_rounded
+                            : Icons.visibility_off_rounded,
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          setState(() {
+                            _showClockOverlay = !_showClockOverlay;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 2. Main Phone Viewport (Zero Black Void, Bound Pan)
+                Expanded(
+                  child: Center(
+                    child: GestureDetector(
+                      onPanUpdate: (details) => _onPanUpdate(details, viewportWidth, viewportHeight),
+                      child: Container(
+                        width: viewportWidth,
+                        height: viewportHeight,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(26),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.4),
+                            width: 2.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.6),
+                              blurRadius: 28,
+                              spreadRadius: 6,
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              // Viewport bitmap capture
+                              RepaintBoundary(
+                                key: _cropBoundaryKey,
+                                child: Stack(
+                                  children: [
+                                    Positioned(
+                                      left: -_panX,
+                                      top: -_panY,
+                                      width: scaledWidth,
+                                      height: scaledHeight,
+                                      child: CachedNetworkImage(
+                                        imageUrl: desktopUrl,
+                                        cacheManager: AppCacheManager.instance,
+                                        fit: BoxFit.fill,
+                                        placeholder: (_, _) => Container(
+                                          color: widget.wallpaper.dominantColorParsed,
+                                          child: const Center(
+                                            child: CircularProgressIndicator(color: AppColors.signalLime),
+                                          ),
+                                        ),
+                                        errorWidget: (_, _, _) => Container(
+                                          color: widget.wallpaper.dominantColorParsed,
+                                          child: const Center(
+                                            child: Icon(Icons.broken_image, color: Colors.white, size: 40),
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                  errorWidget: (_, _, _) => Container(
-                                    color: widget.wallpaper.dominantColorParsed,
-                                    child: const Center(
-                                      child: Icon(Icons.broken_image, color: Colors.white, size: 40),
+                                  ],
+                                ),
+                              ),
+
+                              // Simulated Lockscreen Clock Overlay
+                              if (_showClockOverlay)
+                                IgnorePointer(
+                                  child: Positioned(
+                                    top: 36,
+                                    left: 16,
+                                    right: 16,
+                                    child: Column(
+                                      children: [
+                                        Text(
+                                          dateStr,
+                                          style: GoogleFonts.outfit(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white.withValues(alpha: 0.95),
+                                            shadows: const [
+                                              Shadow(blurRadius: 8, color: Colors.black87),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          timeStr,
+                                          style: GoogleFonts.outfit(
+                                            fontSize: 60,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                            height: 1.0,
+                                            letterSpacing: -2,
+                                            shadows: const [
+                                              Shadow(blurRadius: 14, color: Colors.black87),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
 
-                            // Simulated Lockscreen Clock & Date Overlay
-                            if (_showClockOverlay)
-                              IgnorePointer(
-                                child: Positioned(
-                                  top: 36,
-                                  left: 16,
-                                  right: 16,
-                                  child: Column(
-                                    children: [
-                                      Text(
-                                        dateStr,
-                                        style: GoogleFonts.outfit(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white.withValues(alpha: 0.9),
-                                          shadows: const [
-                                            Shadow(blurRadius: 8, color: Colors.black87),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        timeStr,
-                                        style: GoogleFonts.outfit(
-                                          fontSize: 60,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                          height: 1.0,
-                                          letterSpacing: -2,
-                                          shadows: const [
-                                            Shadow(blurRadius: 14, color: Colors.black87),
-                                          ],
-                                        ),
+                const SizedBox(height: 8),
+
+                // 3. Panoramic 4K Desktop Minimap Overview Strip
+                Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.panorama_rounded, size: 13, color: AppColors.signalLime),
+                        const SizedBox(width: 5),
+                        Text(
+                          '4K DESKTOP OVERVIEW (PAN CROP WINDOW)',
+                          style: GoogleFonts.outfit(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white70,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    GestureDetector(
+                      onHorizontalDragUpdate: (details) {
+                        final dx = details.delta.dx;
+                        final deltaRatio = dx / minimapWidth;
+                        final newPanX = (_panX + deltaRatio * maxPanX).clamp(0.0, maxPanX);
+                        setState(() {
+                          _panX = newPanX;
+                        });
+                      },
+                      onTapDown: (details) {
+                        final localX = details.localPosition.dx;
+                        final ratio = (localX / minimapWidth).clamp(0.0, 1.0);
+                        setState(() {
+                          _panX = (ratio * maxPanX).clamp(0.0, maxPanX);
+                        });
+                      },
+                      child: Container(
+                        width: minimapWidth,
+                        height: minimapHeight,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white30, width: 1.2),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: Stack(
+                            children: [
+                              // Full 16:9 desktop master
+                              CachedNetworkImage(
+                                imageUrl: desktopUrl,
+                                cacheManager: AppCacheManager.instance,
+                                width: minimapWidth,
+                                height: minimapHeight,
+                                fit: BoxFit.cover,
+                              ),
+
+                              // Dark overlay for unselected region
+                              Container(
+                                color: Colors.black.withValues(alpha: 0.35),
+                              ),
+
+                              // Active Phone Crop Window Indicator
+                              Positioned(
+                                left: boxLeft,
+                                top: 0,
+                                bottom: 0,
+                                width: boxW,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.transparent,
+                                    border: Border.all(
+                                      color: AppColors.signalLime,
+                                      width: 2.4,
+                                    ),
+                                    borderRadius: BorderRadius.circular(4),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: AppColors.signalLime.withValues(alpha: 0.4),
+                                        blurRadius: 8,
                                       ),
                                     ],
                                   ),
                                 ),
                               ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            // 3. Zoom Controls & Precision Slider
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.zoom_out_rounded, color: Colors.white70, size: 20),
-                      onPressed: () {
-                        if (_currentZoom > 1.0) {
-                          _onZoomSliderChanged((_currentZoom - 0.2).clamp(1.0, 3.5));
-                        }
-                      },
-                    ),
-                    Expanded(
-                      child: SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          activeTrackColor: AppColors.signalLime,
-                          inactiveTrackColor: Colors.white24,
-                          thumbColor: AppColors.signalLime,
-                          overlayColor: AppColors.signalLime.withValues(alpha: 0.2),
-                          trackHeight: 3,
-                        ),
-                        child: Slider(
-                          value: _currentZoom,
-                          min: 1.0,
-                          max: 3.5,
-                          onChanged: _onZoomSliderChanged,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.zoom_in_rounded, color: Colors.white70, size: 20),
-                      onPressed: () {
-                        if (_currentZoom < 3.5) {
-                          _onZoomSliderChanged((_currentZoom + 0.2).clamp(1.0, 3.5));
-                        }
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '${(_currentZoom * 100).toInt()}%',
-                        style: GoogleFonts.outfit(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.signalLime,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      icon: const Icon(Icons.restart_alt_rounded, color: Colors.white70, size: 20),
-                      tooltip: 'Reset Framing',
-                      onPressed: _resetFraming,
                     ),
                   ],
                 ),
-              ),
-            ),
 
-            // 4. Bottom Action Bar
-            Padding(
-              padding: const EdgeInsets.only(left: 24, right: 24, bottom: 20, top: 4),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _isExporting ? null : _showTargetSelector,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.signalLime,
-                    foregroundColor: AppColors.carbon,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(50),
-                      side: const BorderSide(color: AppColors.carbon, width: 1.5),
+                const SizedBox(height: 10),
+
+                // 4. Zoom Controls & Precision Slider
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
                     ),
-                  ),
-                  icon: _isExporting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.carbon),
-                        )
-                      : const Icon(Icons.crop_free_rounded, size: 20),
-                  label: Text(
-                    _isExporting ? _applyingStep.toUpperCase() : 'APPLY THIS FRAMING',
-                    style: GoogleFonts.outfit(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
+                    child: Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.zoom_out_rounded, color: Colors.white70, size: 20),
+                          onPressed: () {
+                            if (_zoom > 1.0) {
+                              _onZoomChanged((_zoom - 0.2).clamp(1.0, 3.0), viewportWidth, viewportHeight);
+                            }
+                          },
+                        ),
+                        Expanded(
+                          child: SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              activeTrackColor: AppColors.signalLime,
+                              inactiveTrackColor: Colors.white24,
+                              thumbColor: AppColors.signalLime,
+                              overlayColor: AppColors.signalLime.withValues(alpha: 0.2),
+                              trackHeight: 3,
+                            ),
+                            child: Slider(
+                              value: _zoom,
+                              min: 1.0,
+                              max: 3.0,
+                              onChanged: (val) => _onZoomChanged(val, viewportWidth, viewportHeight),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.zoom_in_rounded, color: Colors.white70, size: 20),
+                          onPressed: () {
+                            if (_zoom < 3.0) {
+                              _onZoomChanged((_zoom + 0.2).clamp(1.0, 3.0), viewportWidth, viewportHeight);
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '${(_zoom * 100).toInt()}%',
+                            style: GoogleFonts.outfit(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.signalLime,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          icon: const Icon(Icons.restart_alt_rounded, color: Colors.white70, size: 20),
+                          tooltip: 'Reset Framing',
+                          onPressed: () => _resetFraming(viewportWidth, viewportHeight),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-            ),
-          ],
+
+                // 5. Bottom Action Button
+                Padding(
+                  padding: const EdgeInsets.only(left: 24, right: 24, bottom: 18, top: 4),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _isExporting ? null : _showTargetSelector,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.signalLime,
+                        foregroundColor: AppColors.carbon,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(50),
+                          side: const BorderSide(color: AppColors.carbon, width: 1.5),
+                        ),
+                      ),
+                      icon: _isExporting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.carbon),
+                            )
+                          : const Icon(Icons.crop_free_rounded, size: 20),
+                      label: Text(
+                        _isExporting ? _applyingStep.toUpperCase() : 'APPLY THIS FRAMING',
+                        style: GoogleFonts.outfit(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

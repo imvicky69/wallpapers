@@ -22,6 +22,7 @@ class WallpaperModel {
   final bool isNew;
   final bool hasPhoneCrop;
   final bool hasDedicatedPhone;
+  final Map<String, dynamic>? phoneCropCoords;
   final int? createdAt;
   final String? publishedAt;
 
@@ -46,6 +47,7 @@ class WallpaperModel {
     this.isNew = false,
     this.hasPhoneCrop = false,
     this.hasDedicatedPhone = false,
+    this.phoneCropCoords,
     this.createdAt,
     this.publishedAt,
   });
@@ -62,6 +64,7 @@ class WallpaperModel {
     final styling = data['styling'] as Map<String, dynamic>? ?? {};
     final classification = data['classification'] as Map<String, dynamic>? ?? {};
     final flags = data['flags'] as Map<String, dynamic>? ?? {};
+    final storage = data['storage'] as Map<String, dynamic>? ?? {};
     final author = data['author'] as Map<String, dynamic>? ?? {};
     final metadata = data['metadata'] as Map<String, dynamic>? ?? {};
 
@@ -95,6 +98,7 @@ class WallpaperModel {
       isNew: flags['isNew'] as bool? ?? false,
       hasPhoneCrop: flags['hasPhoneCrop'] as bool? ?? false,
       hasDedicatedPhone: flags['hasDedicatedPhone'] as bool? ?? false,
+      phoneCropCoords: storage['phoneCropCoords'] as Map<String, dynamic>?,
       createdAt: metadata['createdAt'] is int
           ? metadata['createdAt'] as int
           : (metadata['createdAt'] is num
