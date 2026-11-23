@@ -41,4 +41,23 @@ class WallpaperSetterService {
       throw Exception('Failed to apply wallpaper: $e');
     }
   }
+
+  /// Applies a locally saved / custom cropped wallpaper file directly to the chosen Android target.
+  static Future<bool> applyLocalFile({
+    required File file,
+    required WallpaperTarget target,
+  }) async {
+    try {
+      final bool? success = await _channel.invokeMethod<bool>('setWallpaper', {
+        'filePath': file.path,
+        'target': target.id,
+      });
+
+      return success ?? false;
+    } on PlatformException {
+      rethrow;
+    } catch (e) {
+      throw Exception('Failed to apply custom cropped wallpaper: $e');
+    }
+  }
 }

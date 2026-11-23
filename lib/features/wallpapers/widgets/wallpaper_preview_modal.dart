@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/services/wallpaper_setter_service.dart';
 import '../../../core/storage/app_cache_manager.dart';
 import '../models/wallpaper_model.dart';
+import '../screens/wallpaper_crop_adjuster_screen.dart';
 import 'dominant_color_placeholder.dart';
 
 /// Fullscreen lockscreen preview sheet with instant direct wallpaper application,
@@ -508,6 +509,38 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
                       ],
                     ),
                     const SizedBox(height: 16),
+
+                    // Custom Framing Button (if 4K Desktop version exists)
+                    if (wp.canAdjustCrop) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            Navigator.of(context).pop();
+                            WallpaperCropAdjusterScreen.open(context, wp);
+                          },
+                          icon: const Icon(Icons.crop_rotate_rounded, size: 18),
+                          label: Text(
+                            'ADJUST CROP (4K DESKTOP)',
+                            style: GoogleFonts.outfit(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.carbon,
+                            side: const BorderSide(color: AppColors.carbon, width: 1.4),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
 
                     // Primary Direct Apply Button
                     SizedBox(

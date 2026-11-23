@@ -131,4 +131,16 @@ class WallpaperModel {
 
   /// Check if the model has a valid phone asset
   bool get hasValidPhoneAsset => phoneThumbnailUrl.isNotEmpty;
+
+  /// Check if this wallpaper has an associated 4K desktop version available for custom framing
+  bool get canAdjustCrop =>
+      (desktopUrl != null && desktopUrl!.isNotEmpty) || hasPhoneCrop;
+
+  /// Resolves the full 4K Desktop Master URL for custom cropping
+  String get fullDesktopUrl {
+    if (desktopUrl != null && desktopUrl!.isNotEmpty) {
+      return desktopUrl!;
+    }
+    return 'https://cdn.xweet.in/wallpapers/$slug.webp';
+  }
 }
