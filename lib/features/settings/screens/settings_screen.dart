@@ -3,7 +3,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/constants/app_constants.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../core/storage/app_cache_manager.dart';
 
@@ -372,55 +371,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
 
-          const SizedBox(height: 24),
-
-          // Cloud & Architecture Section Header
-          Text(
-            'INFRASTRUCTURE & CLOUD',
-            style: GoogleFonts.outfit(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: AppColors.terrain,
-              letterSpacing: 0.8,
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.surfaceWhite,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.borderMuted),
-            ),
-            child: Column(
-              children: [
-                _buildInfoTile(
-                  icon: Icons.cloud_outlined,
-                  title: 'Database',
-                  value: 'Cloud Firestore',
-                ),
-                Divider(height: 1, color: AppColors.borderMuted),
-                _buildInfoTile(
-                  icon: Icons.speed_rounded,
-                  title: 'Edge CDN',
-                  value: 'Cloudflare R2',
-                ),
-                Divider(height: 1, color: AppColors.borderMuted),
-                _buildInfoTile(
-                  icon: Icons.smartphone_rounded,
-                  title: 'Direct Wallpaper Setter',
-                  value: 'Android WallpaperManager',
-                ),
-                Divider(height: 1, color: AppColors.borderMuted),
-                _buildInfoTile(
-                  icon: Icons.layers_outlined,
-                  title: 'Package Name',
-                  value: AppConstants.packageName,
-                ),
-              ],
-            ),
-          ),
-
           const SizedBox(height: 36),
 
           // Footer: A XWEET APP • URL Redirection to xweet.in
@@ -496,40 +446,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           const SizedBox(height: 24),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoTile({
-    required IconData icon,
-    required String title,
-    required String value,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: AppColors.carbon),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              title,
-              style: GoogleFonts.outfit(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.terrain,
-              ),
-            ),
-          ),
-          Text(
-            value,
-            style: GoogleFonts.outfit(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.carbon,
-            ),
-          ),
         ],
       ),
     );

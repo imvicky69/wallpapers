@@ -134,7 +134,7 @@ class WallpaperCard extends StatelessWidget {
                           const SizedBox(width: 5),
                           Expanded(
                             child: Text(
-                              wallpaper.category.toUpperCase(),
+                              wallpaper.categoryDisplayName.toUpperCase(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.outfit(

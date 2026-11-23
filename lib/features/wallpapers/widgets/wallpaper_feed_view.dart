@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
@@ -8,16 +7,21 @@ import '../models/wallpaper_model.dart';
 import 'wallpaper_grid_view.dart';
 import 'wallpaper_skeleton_card.dart';
 
-/// Dynamic, paginated wallpaper feed with infinite scrolling in small chunks (pageSize = 12),
-/// zero-latency caching, and pull-to-refresh.
+/// Dynamic wallpaper feed supporting:
+/// - Real-time client-side tag filtering
+/// - NEW wallpapers ALWAYS prioritized on top
+/// - Pull-to-refresh dynamic shuffling
+/// - Server re-sync and offline fallback
 class WallpaperFeedView extends StatefulWidget {
   final String selectedCategory;
   final ValueChanged<WallpaperModel> onWallpaperTap;
+  final void Function(List<String> tags, Map<String, int> counts)? onTagsAvailable;
 
   const WallpaperFeedView({
     super.key,
     required this.selectedCategory,
     required this.onWallpaperTap,
+    this.onTagsAvailable,
   });
 
   @override
@@ -25,122 +29,115 @@ class WallpaperFeedView extends StatefulWidget {
 }
 
 class _WallpaperFeedViewState extends State<WallpaperFeedView> {
-  static const int _pageSize = 12;
-
   final ScrollController _scrollController = ScrollController();
-  final List<WallpaperModel> _wallpapers = [];
+  List<WallpaperModel> _allWallpapers = [];
+  List<WallpaperModel> _displayedWallpapers = [];
 
-  DocumentSnapshot? _lastDocument;
-  bool _isLoadingInitial = true;
-  bool _isLoadingMore = false;
-  bool _hasMore = true;
+  bool _isLoading = true;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _scrollController.addListener(_onScroll);
-    _loadInitialBatch();
+    _loadWallpapers();
   }
 
   @override
   void didUpdateWidget(covariant WallpaperFeedView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectedCategory != widget.selectedCategory) {
-      _loadInitialBatch();
+      _applyFilter(shuffle: false);
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
     }
   }
 
   @override
   void dispose() {
-    _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
   }
 
-  void _onScroll() {
-    if (!_scrollController.hasClients || _isLoadingMore || !_hasMore) return;
-
-    final maxScroll = _scrollController.position.maxScrollExtent;
-    final currentScroll = _scrollController.position.pixels;
-
-    // Load next batch when user is within 350px from bottom
-    if (currentScroll >= maxScroll - 350) {
-      _loadMoreBatch();
-    }
+  void _applyFilter({bool shuffle = false}) {
+    if (_allWallpapers.isEmpty) return;
+    setState(() {
+      _displayedWallpapers = WallpaperFirestoreService.organizeWallpapers(
+        _allWallpapers,
+        selectedTag: widget.selectedCategory,
+        shuffle: shuffle,
+      );
+    });
   }
 
-  Future<void> _loadInitialBatch() async {
-    setState(() {
-      _isLoadingInitial = true;
-      _errorMessage = null;
-      _lastDocument = null;
-      _hasMore = true;
-      _wallpapers.clear();
-    });
+  Future<void> _loadWallpapers({bool forceRefresh = false, bool shuffle = false}) async {
+    if (_allWallpapers.isEmpty) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     try {
-      final result = await WallpaperFirestoreService.instance.fetchWallpapersPage(
-        category: widget.selectedCategory,
-        pageSize: _pageSize,
+      final fetched = await WallpaperFirestoreService.instance.fetchAllWallpapers(
+        forceRefresh: forceRefresh,
       );
 
       if (!mounted) return;
 
+      if (fetched.isEmpty && _allWallpapers.isEmpty) {
+        setState(() {
+          _errorMessage = 'No wallpapers found. Please check connection.';
+          _isLoading = false;
+        });
+        return;
+      }
+
+      final tags = WallpaperFirestoreService.extractDynamicTags(fetched);
+      final counts = WallpaperFirestoreService.computeTagCounts(fetched);
+      widget.onTagsAvailable?.call(tags, counts);
+
       setState(() {
-        _wallpapers.addAll(result.wallpapers);
-        _lastDocument = result.lastDoc;
-        _hasMore = result.hasMore;
-        _isLoadingInitial = false;
+        _allWallpapers = fetched;
+        _displayedWallpapers = WallpaperFirestoreService.organizeWallpapers(
+          fetched,
+          selectedTag: widget.selectedCategory,
+          shuffle: shuffle,
+        );
+        _isLoading = false;
+        _errorMessage = null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _errorMessage = e.toString();
-        _isLoadingInitial = false;
-      });
-    }
-  }
-
-  Future<void> _loadMoreBatch() async {
-    if (_isLoadingMore || !_hasMore || _lastDocument == null) return;
-
-    setState(() {
-      _isLoadingMore = true;
-    });
-
-    try {
-      final result = await WallpaperFirestoreService.instance.fetchWallpapersPage(
-        category: widget.selectedCategory,
-        startAfterDoc: _lastDocument,
-        pageSize: _pageSize,
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        _wallpapers.addAll(result.wallpapers);
-        _lastDocument = result.lastDoc;
-        _hasMore = result.hasMore;
-        _isLoadingMore = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _isLoadingMore = false;
-      });
+      if (_allWallpapers.isEmpty) {
+        setState(() {
+          _errorMessage = 'Unable to load wallpapers. Please check connection.';
+          _isLoading = false;
+        });
+      }
     }
   }
 
   Future<void> _handleRefresh() async {
     StorageService.instance.triggerHaptic();
-    await _loadInitialBatch();
+    await _loadWallpapers(forceRefresh: true, shuffle: true);
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     // State 1: Initial Loading Skeletons
-    if (_isLoadingInitial) {
+    if (_isLoading && _displayedWallpapers.isEmpty) {
       return GridView.builder(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         physics: const NeverScrollableScrollPhysics(),
@@ -155,76 +152,53 @@ class _WallpaperFeedViewState extends State<WallpaperFeedView> {
       );
     }
 
-    // State 2: Error State
-    if (_errorMessage != null && _wallpapers.isEmpty) {
-      final isPermissionError = _errorMessage!.contains('PERMISSION_DENIED') ||
-          _errorMessage!.contains('permission-denied') ||
-          _errorMessage!.contains('insufficient permissions');
-
-      return RefreshIndicator(
-        color: AppColors.carbon,
-        backgroundColor: AppColors.surfaceWhite,
-        onRefresh: _handleRefresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
-          children: [
-            const SizedBox(height: 40),
-            Center(
-              child: Container(
-                width: 76,
-                height: 76,
+    // State 2: Error Screen with Retry
+    if (_errorMessage != null && _displayedWallpapers.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
                   color: AppColors.surfaceWhite,
                   shape: BoxShape.circle,
                   border: Border.all(color: AppColors.borderMuted, width: 1.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.carbon.withValues(alpha: 0.05),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
                 ),
-                child: Icon(
-                  isPermissionError ? Icons.lock_clock_rounded : Icons.cloud_off_rounded,
+                child: const Icon(
+                  Icons.cloud_off_rounded,
                   size: 34,
-                  color: isPermissionError ? AppColors.warning : AppColors.error,
+                  color: AppColors.error,
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              isPermissionError ? 'Catalog Access Updating' : 'Unable to Load Wallpapers',
-              style: GoogleFonts.outfit(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: AppColors.carbon,
+              const SizedBox(height: 20),
+              Text(
+                'Unable to load wallpapers',
+                style: GoogleFonts.outfit(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.carbon,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                isPermissionError
-                    ? 'Firestore security rules are being synchronized. Tap below or pull down to refresh.'
-                    : 'Please check your network connection and try again.',
+              const SizedBox(height: 8),
+              Text(
+                'Please check your connection and try again.',
                 style: GoogleFonts.outfit(
                   fontSize: 13,
                   fontWeight: FontWeight.w400,
                   color: AppColors.terrain,
-                  height: 1.4,
                 ),
                 textAlign: TextAlign.center,
               ),
-            ),
-            const SizedBox(height: 28),
-            Center(
-              child: ElevatedButton.icon(
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
                 onPressed: () {
                   StorageService.instance.triggerHaptic();
-                  _loadInitialBatch();
+                  _loadWallpapers(forceRefresh: true);
                 },
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: Text(
@@ -236,18 +210,22 @@ class _WallpaperFeedViewState extends State<WallpaperFeedView> {
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                  backgroundColor: AppColors.carbon,
+                  foregroundColor: AppColors.paper,
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 40),
-          ],
+            ],
+          ),
         ),
       );
     }
 
-    // State 3: Empty State
-    if (_wallpapers.isEmpty) {
+    // State 3: Empty Filter Match
+    if (_displayedWallpapers.isEmpty) {
       return RefreshIndicator(
         color: AppColors.carbon,
         backgroundColor: AppColors.surfaceWhite,
@@ -274,7 +252,7 @@ class _WallpaperFeedViewState extends State<WallpaperFeedView> {
             ),
             const SizedBox(height: 18),
             Text(
-              'No wallpapers in this category',
+              'No wallpapers under "${widget.selectedCategory}"',
               style: GoogleFonts.outfit(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
@@ -284,7 +262,7 @@ class _WallpaperFeedViewState extends State<WallpaperFeedView> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Select another category or pull down to check for new drops.',
+              'Select another tag or pull down to refresh catalog.',
               style: GoogleFonts.outfit(
                 fontSize: 13,
                 fontWeight: FontWeight.w400,
@@ -297,15 +275,14 @@ class _WallpaperFeedViewState extends State<WallpaperFeedView> {
       );
     }
 
-    // State 4: Paginated Infinite Feed
+    // State 4: Feed with Pull-To-Refresh Shuffling & NEW Always on Top
     return RefreshIndicator(
       color: AppColors.carbon,
       backgroundColor: AppColors.surfaceWhite,
       onRefresh: _handleRefresh,
       child: WallpaperGridView(
-        wallpapers: _wallpapers,
+        wallpapers: _displayedWallpapers,
         scrollController: _scrollController,
-        isLoadingMore: _isLoadingMore,
         onWallpaperTap: widget.onWallpaperTap,
       ),
     );

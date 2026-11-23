@@ -16,19 +16,30 @@ class WallpapersHomeScreen extends StatefulWidget {
 
 class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
   String _selectedCategory = 'ALL';
-  final List<String> _categories = const [
+  List<String> _categories = const [
     'ALL',
+    'Flowers',
     'Dark Abstract',
+    'AMOLED',
     'Minimal',
-    'Amoled',
     'Nature',
-    'Textures',
+    'Lockscreen',
   ];
+  Map<String, int> _tagCounts = const {};
 
   void _onCategorySelected(String category) {
     setState(() {
       _selectedCategory = category;
     });
+  }
+
+  void _onTagsAvailable(List<String> tags, Map<String, int> counts) {
+    if (mounted) {
+      setState(() {
+        _categories = tags;
+        _tagCounts = counts;
+      });
+    }
   }
 
   void _onWallpaperTap(WallpaperModel wallpaper) {
@@ -53,21 +64,23 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
               onSettingsTap: _openSettings,
             ),
 
-            // 2. Horizontal category filter chips
+            // 2. Dynamic, tactile category filter chips with live counts
             Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 6),
               child: CategoryFilterBar(
                 categories: _categories,
                 selectedCategory: _selectedCategory,
+                counts: _tagCounts,
                 onCategorySelected: _onCategorySelected,
               ),
             ),
 
-            // 3. Reactive, infinite 2-column smartphone feed
+            // 3. Dynamic wallpaper feed with pull-to-refresh shuffle and NEW on top
             Expanded(
               child: WallpaperFeedView(
                 selectedCategory: _selectedCategory,
                 onWallpaperTap: _onWallpaperTap,
+                onTagsAvailable: _onTagsAvailable,
               ),
             ),
           ],

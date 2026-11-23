@@ -118,6 +118,22 @@ class WallpaperModel {
     return parseHexColor(paletteHex, fallback: const Color(0xFFD7F36A));
   }
 
+  /// Clean display category name for cards and badges
+  String get categoryDisplayName {
+    const map = {
+      'flower': 'Flower',
+      'flowers': 'Flower',
+      'amoled mobile': 'AMOLED',
+      'nature vertical': 'Nature',
+      'anime vertical': 'Anime',
+      'aesthetic portrait': 'Portrait',
+    };
+    final clean = category.trim().toLowerCase();
+    if (map.containsKey(clean)) return map[clean]!;
+    if (category.isEmpty) return 'Curated';
+    return category[0].toUpperCase() + category.substring(1);
+  }
+
   /// Converts a hex color string (e.g. #111B2A or 111B2A) to Color
   static Color parseHexColor(String hex, {required Color fallback}) {
     try {
