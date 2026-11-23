@@ -1,6 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/wallpaper_model.dart';
 
+class WallpaperPageResult {
+  final List<WallpaperModel> wallpapers;
+  final DocumentSnapshot? lastDoc;
+  final bool hasMore;
+
+  const WallpaperPageResult({
+    required this.wallpapers,
+    this.lastDoc,
+    required this.hasMore,
+  });
+}
+
 class WallpaperFirestoreService {
   WallpaperFirestoreService._();
   static final WallpaperFirestoreService instance = WallpaperFirestoreService._();
@@ -13,7 +25,7 @@ class WallpaperFirestoreService {
   /// Streams phone-ready wallpapers with optional category filtering
   Stream<List<WallpaperModel>> watchPhoneWallpapers({
     String? category,
-    int limit = 50,
+    int limit = 30,
   }) {
     Query<Map<String, dynamic>> query = _wallpapersRef;
 
@@ -23,17 +35,14 @@ class WallpaperFirestoreService {
       query = query.where('classification.category', isEqualTo: normalizedCategory);
     }
 
-    // Limit stream snapshot size
     query = query.limit(limit);
 
     return query.snapshots().map((snapshot) {
       final list = snapshot.docs
           .map((doc) => WallpaperModel.fromFirestore(doc))
-          // Filter to ensure only phone-compatible wallpapers are included
           .where((wp) => wp.hasValidPhoneAsset)
           .toList();
 
-      // Sort by createdAt descending in memory (avoids requiring compound composite indexes on Firestore)
       list.sort((a, b) {
         final aTime = a.createdAt ?? 0;
         final bTime = b.createdAt ?? 0;
@@ -44,11 +53,12 @@ class WallpaperFirestoreService {
     });
   }
 
-  /// One-shot fetch for phone wallpapers with pagination support
-  Future<List<WallpaperModel>> fetchPhoneWallpapers({
+  /// Paginated batch loader for dynamic infinite scrolling
+  /// Requests wallpapers in clean chunks (default pageSize = 12)
+  Future<WallpaperPageResult> fetchWallpapersPage({
     String? category,
     DocumentSnapshot? startAfterDoc,
-    int limit = 20,
+    int pageSize = 12,
   }) async {
     try {
       Query<Map<String, dynamic>> query = _wallpapersRef;
@@ -61,10 +71,12 @@ class WallpaperFirestoreService {
         query = query.startAfterDocument(startAfterDoc);
       }
 
-      query = query.limit(limit);
+      query = query.limit(pageSize);
 
       final snapshot = await query.get(const GetOptions(source: Source.serverAndCache));
-      final list = snapshot.docs
+      final docs = snapshot.docs;
+
+      final list = docs
           .map((doc) => WallpaperModel.fromFirestore(doc))
           .where((wp) => wp.hasValidPhoneAsset)
           .toList();
@@ -75,33 +87,21 @@ class WallpaperFirestoreService {
         return bTime.compareTo(aTime);
       });
 
-      return list;
-    } catch (e) {
-      // Fallback to cache if offline
-      final cachedSnapshot = await querySafeCache(category: category, limit: limit);
-      return cachedSnapshot;
-    }
-  }
+      final hasMore = docs.length >= pageSize;
+      final lastDoc = docs.isNotEmpty ? docs.last : null;
 
-  /// Safe cache reader for offline support
-  Future<List<WallpaperModel>> querySafeCache({
-    String? category,
-    int limit = 30,
-  }) async {
-    try {
-      final snapshot = await _wallpapersRef.limit(limit).get(const GetOptions(source: Source.cache));
-      var list = snapshot.docs
-          .map((doc) => WallpaperModel.fromFirestore(doc))
-          .where((wp) => wp.hasValidPhoneAsset)
-          .toList();
-
-      if (category != null && category.isNotEmpty && category.toUpperCase() != 'ALL') {
-        list = list.where((wp) => wp.category.toLowerCase() == category.toLowerCase()).toList();
-      }
-
-      return list;
+      return WallpaperPageResult(
+        wallpapers: list,
+        lastDoc: lastDoc,
+        hasMore: hasMore,
+      );
     } catch (_) {
-      return [];
+      // Offline fallback
+      return const WallpaperPageResult(
+        wallpapers: [],
+        lastDoc: null,
+        hasMore: false,
+      );
     }
   }
 }

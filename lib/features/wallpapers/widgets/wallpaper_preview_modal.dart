@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/wallpaper_setter_service.dart';
+import '../../../core/storage/app_cache_manager.dart';
 import '../models/wallpaper_model.dart';
 import 'dominant_color_placeholder.dart';
 
-/// Fullscreen lockscreen preview sheet with direct one-tap native wallpaper application
+/// Fullscreen lockscreen preview sheet with instant direct wallpaper application,
+/// zero-redownload smart caching, and prominent celebratory success feedback.
 class WallpaperPreviewModal extends StatefulWidget {
   final WallpaperModel wallpaper;
 
@@ -32,11 +34,14 @@ class WallpaperPreviewModal extends StatefulWidget {
 class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
   bool _showLockscreenOverlay = true;
   bool _isApplying = false;
+  String _applyingStep = '';
 
   Future<void> _handleApply(WallpaperTarget target) async {
     Navigator.of(context).pop(); // Close selection dialog
+
     setState(() {
       _isApplying = true;
+      _applyingStep = 'Applying to ${target.label}...';
     });
 
     try {
@@ -53,49 +58,154 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
 
       setState(() {
         _isApplying = false;
+        _applyingStep = '';
       });
 
       if (success) {
-        HapticFeedback.mediumImpact();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.carbon,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            content: Row(
+        HapticFeedback.heavyImpact();
+        // Show prominent celebratory in-modal dialog
+        _showSuccessDialog(target);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isApplying = false;
+        _applyingStep = '';
+      });
+
+      _showErrorDialog(e.toString());
+    }
+  }
+
+  void _showSuccessDialog(WallpaperTarget target) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+            decoration: BoxDecoration(
+              color: AppColors.paper,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.carbon, width: 1.5),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.carbon.withValues(alpha: 0.15),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.check_circle_rounded, color: AppColors.signalLime, size: 20),
-                const SizedBox(width: 10),
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    color: AppColors.signalLime,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.carbon, width: 1.5),
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    size: 38,
+                    color: AppColors.carbon,
+                  ),
+                ),
+                const SizedBox(height: 20),
                 Text(
-                  'Applied to ${target.label} successfully!',
+                  'Wallpaper Applied!',
                   style: GoogleFonts.outfit(
-                    color: AppColors.paper,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.carbon,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Successfully set to your ${target.label}.',
+                  style: GoogleFonts.outfit(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.terrain,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.carbon,
+                      foregroundColor: AppColors.paper,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                    ),
+                    child: Text(
+                      'DONE',
+                      style: GoogleFonts.outfit(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isApplying = false;
-      });
+      },
+    );
+  }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          content: Text(
-            'Failed to set wallpaper: $e',
-            style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w600),
+  void _showErrorDialog(String error) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: AppColors.paper,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 40),
+                const SizedBox(height: 14),
+                Text(
+                  'Failed to Set Wallpaper',
+                  style: GoogleFonts.outfit(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.carbon,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  error,
+                  style: GoogleFonts.outfit(fontSize: 13, color: AppColors.terrain),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('DISMISS'),
+                ),
+              ],
+            ),
           ),
-        ),
-      );
-    }
+        );
+      },
+    );
   }
 
   void _showApplyDialog() {
@@ -251,11 +361,12 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Lossless Full Phone Master WebP
+          // 1. Lossless Full Phone Master WebP with AppCacheManager
           Hero(
             tag: 'wallpaper_${wp.id}',
             child: CachedNetworkImage(
               imageUrl: wp.phoneUrl.isNotEmpty ? wp.phoneUrl : wp.phoneThumbnailUrl,
+              cacheManager: AppCacheManager.instance,
               fit: BoxFit.cover,
               placeholder: (context, url) => DominantColorPlaceholder(
                 color: wp.dominantColorParsed,
@@ -414,7 +525,9 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
                               )
                             : const Icon(Icons.wallpaper_rounded, size: 18),
                         label: Text(
-                          _isApplying ? 'APPLYING TO DEVICE...' : 'APPLY WALLPAPER',
+                          _isApplying
+                              ? _applyingStep.toUpperCase()
+                              : 'APPLY WALLPAPER',
                           style: GoogleFonts.outfit(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,

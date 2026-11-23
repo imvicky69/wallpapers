@@ -1,11 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/storage/app_cache_manager.dart';
 import '../models/wallpaper_model.dart';
 import 'dominant_color_placeholder.dart';
 
 /// High-performance WebP image renderer streamed from Cloudflare R2 Edge CDN
-/// with multi-tier disk/memory caching and zero-latency dominant color placeholder.
+/// using AppCacheManager (60-day smart caching, zero re-downloads) and zero-latency
+/// dominant color placeholders.
 class WallpaperThumbnailImage extends StatelessWidget {
   final WallpaperModel wallpaper;
   final BorderRadius? borderRadius;
@@ -26,9 +28,10 @@ class WallpaperThumbnailImage extends StatelessWidget {
       borderRadius: radius,
       child: CachedNetworkImage(
         imageUrl: wallpaper.phoneThumbnailUrl,
+        cacheManager: AppCacheManager.instance,
         fit: fit,
-        fadeInDuration: const Duration(milliseconds: 250),
-        fadeOutDuration: const Duration(milliseconds: 150),
+        fadeInDuration: const Duration(milliseconds: 200),
+        fadeOutDuration: const Duration(milliseconds: 100),
         placeholder: (context, url) => DominantColorPlaceholder(
           color: wallpaper.dominantColorParsed,
           borderRadius: radius,
