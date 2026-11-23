@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../constants/app_colors.dart';
+
+class XweetAppHeader extends StatelessWidget {
+  final VoidCallback onSettingsTap;
+
+  const XweetAppHeader({
+    super.key,
+    required this.onSettingsTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.paper,
+        border: Border(
+          bottom: BorderSide(color: AppColors.borderMuted, width: 1),
+        ),
+      ),
+      child: Row(
+        children: [
+          // Xweet Logo
+          Hero(
+            tag: 'xweet_brand_logo',
+            child: Image.asset(
+              'assets/xweet.png',
+              height: 38,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const Icon(
+                Icons.wallpaper_rounded,
+                size: 32,
+                color: AppColors.carbon,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+
+          // Brand Wordmark
+          Expanded(
+            child: Row(
+              children: [
+                Text(
+                  'XWEET',
+                  style: GoogleFonts.outfit(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.carbon,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.signalLime,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppColors.carbon, width: 1),
+                  ),
+                  child: Text(
+                    'WALLPAPERS',
+                    style: GoogleFonts.outfit(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.carbon,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Right-aligned Settings Button
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surfaceWhite,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.borderMuted, width: 1),
+            ),
+            child: IconButton(
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                onSettingsTap();
+              },
+              icon: const Icon(
+                Icons.settings_outlined,
+                size: 20,
+                color: AppColors.carbon,
+              ),
+              tooltip: 'Settings',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
