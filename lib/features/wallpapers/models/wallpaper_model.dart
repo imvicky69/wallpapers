@@ -1,0 +1,134 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+class WallpaperModel {
+  final String id;
+  final String slug;
+  final String title;
+  final String description;
+  final String category;
+  final String collection;
+  final String dominantColor;
+  final String paletteHex;
+  final List<String> palette;
+  final List<String> tags;
+  final String phoneUrl;
+  final String phoneThumbnailUrl;
+  final String? desktopUrl;
+  final String? desktopThumbnailUrl;
+  final String authorName;
+  final String authorUsername;
+  final bool isFeatured;
+  final bool isNew;
+  final bool hasPhoneCrop;
+  final bool hasDedicatedPhone;
+  final int? createdAt;
+  final String? publishedAt;
+
+  const WallpaperModel({
+    required this.id,
+    required this.slug,
+    required this.title,
+    required this.description,
+    required this.category,
+    required this.collection,
+    required this.dominantColor,
+    required this.paletteHex,
+    required this.palette,
+    required this.tags,
+    required this.phoneUrl,
+    required this.phoneThumbnailUrl,
+    this.desktopUrl,
+    this.desktopThumbnailUrl,
+    required this.authorName,
+    required this.authorUsername,
+    this.isFeatured = false,
+    this.isNew = false,
+    this.hasPhoneCrop = false,
+    this.hasDedicatedPhone = false,
+    this.createdAt,
+    this.publishedAt,
+  });
+
+  /// Factory constructor to parse directly from Firestore DocumentSnapshot
+  factory WallpaperModel.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    return WallpaperModel.fromMap(data, doc.id);
+  }
+
+  /// Factory constructor to parse raw Map data
+  factory WallpaperModel.fromMap(Map<String, dynamic> data, String id) {
+    final urls = data['urls'] as Map<String, dynamic>? ?? {};
+    final styling = data['styling'] as Map<String, dynamic>? ?? {};
+    final classification = data['classification'] as Map<String, dynamic>? ?? {};
+    final flags = data['flags'] as Map<String, dynamic>? ?? {};
+    final author = data['author'] as Map<String, dynamic>? ?? {};
+    final metadata = data['metadata'] as Map<String, dynamic>? ?? {};
+
+    final phone = urls['phone'] as String? ?? '';
+    final phoneThumb = urls['phoneThumbnail'] as String? ?? phone;
+
+    return WallpaperModel(
+      id: id,
+      slug: data['slug'] as String? ?? id,
+      title: data['title'] as String? ?? 'Untitled Wallpaper',
+      description: data['description'] as String? ?? '',
+      category: classification['category'] as String? ?? 'Curated',
+      collection: classification['collection'] as String? ?? '',
+      dominantColor: styling['dominantColor'] as String? ?? '#171815',
+      paletteHex: styling['paletteHex'] as String? ?? '#D7F36A',
+      palette: (styling['palette'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
+      tags: (styling['tags'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
+      phoneUrl: phone,
+      phoneThumbnailUrl: phoneThumb,
+      desktopUrl: urls['desktop'] as String?,
+      desktopThumbnailUrl: urls['desktopThumbnail'] as String?,
+      authorName: author['displayName'] as String? ?? author['name'] as String? ?? 'Xweet',
+      authorUsername: author['username'] as String? ?? 'xweet',
+      isFeatured: flags['isFeatured'] as bool? ?? false,
+      isNew: flags['isNew'] as bool? ?? false,
+      hasPhoneCrop: flags['hasPhoneCrop'] as bool? ?? false,
+      hasDedicatedPhone: flags['hasDedicatedPhone'] as bool? ?? false,
+      createdAt: metadata['createdAt'] is int
+          ? metadata['createdAt'] as int
+          : (metadata['createdAt'] is num
+              ? (metadata['createdAt'] as num).toInt()
+              : null),
+      publishedAt: metadata['publishedAt'] as String?,
+    );
+  }
+
+  /// Safe parsed Dominant Color for zero-latency UI placeholders
+  Color get dominantColorParsed {
+    return _parseHexColor(dominantColor, fallback: const Color(0xFF171815));
+  }
+
+  /// Safe parsed Palette Accent Color
+  Color get paletteColorParsed {
+    return _parseHexColor(paletteHex, fallback: const Color(0xFFD7F36A));
+  }
+
+  /// Converts a hex color string (e.g. #111B2A or 111B2A) to Color
+  static Color _parseHexColor(String hex, {required Color fallback}) {
+    try {
+      final clean = hex.replaceAll('#', '').trim();
+      if (clean.length == 6) {
+        return Color(int.parse('0xFF$clean'));
+      } else if (clean.length == 8) {
+        return Color(int.parse('0x$clean'));
+      }
+      return fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  /// Check if the model has a valid phone asset
+  bool get hasValidPhoneAsset => phoneThumbnailUrl.isNotEmpty;
+}
