@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/wallpaper_setter_service.dart';
 import '../models/wallpaper_model.dart';
 import 'dominant_color_placeholder.dart';
 
-/// Fullscreen lockscreen preview sheet streaming lossless 1290x2796 Master WebP from CDN
+/// Fullscreen lockscreen preview sheet with direct one-tap native wallpaper application
 class WallpaperPreviewModal extends StatefulWidget {
   final WallpaperModel wallpaper;
 
@@ -30,6 +31,207 @@ class WallpaperPreviewModal extends StatefulWidget {
 
 class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
   bool _showLockscreenOverlay = true;
+  bool _isApplying = false;
+
+  Future<void> _handleApply(WallpaperTarget target) async {
+    Navigator.of(context).pop(); // Close selection dialog
+    setState(() {
+      _isApplying = true;
+    });
+
+    try {
+      final targetUrl = widget.wallpaper.phoneUrl.isNotEmpty
+          ? widget.wallpaper.phoneUrl
+          : widget.wallpaper.phoneThumbnailUrl;
+
+      final success = await WallpaperSetterService.applyWallpaper(
+        imageUrl: targetUrl,
+        target: target,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _isApplying = false;
+      });
+
+      if (success) {
+        HapticFeedback.mediumImpact();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.carbon,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle_rounded, color: AppColors.signalLime, size: 20),
+                const SizedBox(width: 10),
+                Text(
+                  'Applied to ${target.label} successfully!',
+                  style: GoogleFonts.outfit(
+                    color: AppColors.paper,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isApplying = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          content: Text(
+            'Failed to set wallpaper: $e',
+            style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _showApplyDialog() {
+    HapticFeedback.lightImpact();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.terrain.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Set Wallpaper',
+                  style: GoogleFonts.outfit(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.carbon,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Choose where you would like to apply this wallpaper:',
+                  style: GoogleFonts.outfit(
+                    fontSize: 13,
+                    color: AppColors.terrain,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                _buildApplyOption(
+                  icon: Icons.lock_rounded,
+                  title: 'Lock Screen',
+                  subtitle: 'Optimized for high-resolution 1290x2796 lockscreen display',
+                  onTap: () => _handleApply(WallpaperTarget.lock),
+                ),
+                const SizedBox(height: 10),
+                _buildApplyOption(
+                  icon: Icons.home_rounded,
+                  title: 'Home Screen',
+                  subtitle: 'Set directly as your application grid background',
+                  onTap: () => _handleApply(WallpaperTarget.home),
+                ),
+                const SizedBox(height: 10),
+                _buildApplyOption(
+                  icon: Icons.smartphone_rounded,
+                  title: 'Both Screens',
+                  subtitle: 'Apply across both home and lockscreen simultaneously',
+                  onTap: () => _handleApply(WallpaperTarget.both),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildApplyOption({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceWhite,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.borderMuted, width: 1),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.paper,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.borderMuted),
+              ),
+              child: Icon(icon, color: AppColors.carbon, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.outfit(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.carbon,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.outfit(
+                      fontSize: 11,
+                      color: AppColors.terrain,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.terrain),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +330,7 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
             ),
           ),
 
-          // 4. Bottom Info Sheet & Actions
+          // 4. Bottom Info Sheet & Direct Apply Action
           Positioned(
             left: 0,
             right: 0,
@@ -196,27 +398,25 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Primary CTA
+                    // Primary Direct Apply Button
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          HapticFeedback.mediumImpact();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              backgroundColor: AppColors.carbon,
-                              content: Text(
-                                'Retina phone master ready from CDN edge!',
-                                style: GoogleFonts.outfit(color: AppColors.paper),
-                              ),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.wallpaper_rounded, size: 18),
+                        onPressed: _isApplying ? null : _showApplyDialog,
+                        icon: _isApplying
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: AppColors.carbon,
+                                ),
+                              )
+                            : const Icon(Icons.wallpaper_rounded, size: 18),
                         label: Text(
-                          'RETINA LOCKSCREEN READY',
+                          _isApplying ? 'APPLYING TO DEVICE...' : 'APPLY WALLPAPER',
                           style: GoogleFonts.outfit(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.5,
                           ),
