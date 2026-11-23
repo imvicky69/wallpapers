@@ -3,6 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/widgets/xweet_app_header.dart';
+import '../models/wallpaper_model.dart';
+import '../widgets/category_filter_bar.dart';
+import '../widgets/wallpaper_feed_view.dart';
+import '../widgets/wallpaper_preview_modal.dart';
 
 class WallpapersHomeScreen extends StatefulWidget {
   const WallpapersHomeScreen({super.key});
@@ -12,8 +16,25 @@ class WallpapersHomeScreen extends StatefulWidget {
 }
 
 class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
-  int _selectedCategoryIndex = 0;
-  final List<String> _categories = const ['ALL', 'MINIMAL', 'AMOLED', 'NATURE', 'ABSTRACT'];
+  String _selectedCategory = 'ALL';
+  final List<String> _categories = const [
+    'ALL',
+    'Dark Abstract',
+    'Minimal',
+    'Amoled',
+    'Nature',
+    'Textures',
+  ];
+
+  void _onCategorySelected(String category) {
+    setState(() {
+      _selectedCategory = category;
+    });
+  }
+
+  void _onWallpaperTap(WallpaperModel wallpaper) {
+    WallpaperPreviewModal.show(context, wallpaper);
+  }
 
   void _openSettings() {
     showModalBottomSheet<void>(
@@ -87,7 +108,7 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Version',
+                            'Direct CDN Edge',
                             style: GoogleFonts.outfit(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
@@ -95,7 +116,31 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
                             ),
                           ),
                           Text(
-                            '1.0.0 (Alpha)',
+                            'Cloudflare R2',
+                            style: GoogleFonts.outfit(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.carbon,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Divider(color: AppColors.borderMuted, height: 1),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Database',
+                            style: GoogleFonts.outfit(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.terrain,
+                            ),
+                          ),
+                          Text(
+                            'Cloud Firestore',
                             style: GoogleFonts.outfit(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -123,107 +168,26 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Header with logo, brand text and settings button
+            // 1. Header with logo, brand text and settings button
             XweetAppHeader(
               onSettingsTap: _openSettings,
             ),
 
-            // Category filter chips
+            // 2. Horizontal category filter chips
             Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 8),
-              child: SizedBox(
-                height: 38,
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _categories.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final isSelected = index == _selectedCategoryIndex;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(50),
-                      onTap: () {
-                        setState(() {
-                          _selectedCategoryIndex = index;
-                        });
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isSelected ? AppColors.carbon : AppColors.surfaceWhite,
-                          borderRadius: BorderRadius.circular(50),
-                          border: Border.all(
-                            color: isSelected ? AppColors.carbon : AppColors.borderMuted,
-                            width: 1.2,
-                          ),
-                        ),
-                        child: Text(
-                          _categories[index],
-                          style: GoogleFonts.outfit(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected ? AppColors.paper : AppColors.carbon,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+              padding: const EdgeInsets.only(top: 14, bottom: 6),
+              child: CategoryFilterBar(
+                categories: _categories,
+                selectedCategory: _selectedCategory,
+                onCategorySelected: _onCategorySelected,
               ),
             ),
 
-            // Minimalist Content Area
+            // 3. Reactive, infinite 2-column smartphone feed
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceWhite,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppColors.borderMuted),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: AppColors.paper,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.borderMuted),
-                        ),
-                        child: const Icon(
-                          Icons.wallpaper_rounded,
-                          size: 30,
-                          color: AppColors.carbon,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Curated Gallery',
-                        style: GoogleFonts.outfit(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.carbon,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Clean, tactile wallpapers crafted for your device',
-                        style: GoogleFonts.outfit(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.terrain,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
+              child: WallpaperFeedView(
+                selectedCategory: _selectedCategory,
+                onWallpaperTap: _onWallpaperTap,
               ),
             ),
           ],

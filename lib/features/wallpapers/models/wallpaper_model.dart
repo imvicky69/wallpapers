@@ -106,16 +106,16 @@ class WallpaperModel {
 
   /// Safe parsed Dominant Color for zero-latency UI placeholders
   Color get dominantColorParsed {
-    return _parseHexColor(dominantColor, fallback: const Color(0xFF171815));
+    return parseHexColor(dominantColor, fallback: const Color(0xFF171815));
   }
 
   /// Safe parsed Palette Accent Color
   Color get paletteColorParsed {
-    return _parseHexColor(paletteHex, fallback: const Color(0xFFD7F36A));
+    return parseHexColor(paletteHex, fallback: const Color(0xFFD7F36A));
   }
 
   /// Converts a hex color string (e.g. #111B2A or 111B2A) to Color
-  static Color _parseHexColor(String hex, {required Color fallback}) {
+  static Color parseHexColor(String hex, {required Color fallback}) {
     try {
       final clean = hex.replaceAll('#', '').trim();
       if (clean.length == 6) {
