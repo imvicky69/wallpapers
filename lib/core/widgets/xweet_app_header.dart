@@ -5,10 +5,12 @@ import '../services/storage_service.dart';
 
 class XweetAppHeader extends StatelessWidget {
   final VoidCallback onSettingsTap;
+  final VoidCallback onFavoritesTap;
 
   const XweetAppHeader({
     super.key,
     required this.onSettingsTap,
+    required this.onFavoritesTap,
   });
 
   @override
@@ -74,25 +76,90 @@ class XweetAppHeader extends StatelessWidget {
             ),
           ),
 
-          // Right-aligned Settings Button
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.surfaceWhite,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.borderMuted, width: 1),
-            ),
-            child: IconButton(
-              onPressed: () {
-                StorageService.instance.triggerHaptic();
-                onSettingsTap();
-              },
-              icon: const Icon(
-                Icons.settings_outlined,
-                size: 20,
-                color: AppColors.carbon,
+          // Action Buttons: Favorites & Settings
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Heart Favorites Button with live badge indicator
+              ValueListenableBuilder<Set<String>>(
+                valueListenable: StorageService.instance.favoritesNotifier,
+                builder: (context, favorites, _) {
+                  final hasFavorites = favorites.isNotEmpty;
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceWhite,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: hasFavorites
+                            ? const Color(0xFFFF3B30).withValues(alpha: 0.3)
+                            : AppColors.borderMuted,
+                        width: 1,
+                      ),
+                    ),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        IconButton(
+                          onPressed: () {
+                            StorageService.instance.triggerHaptic();
+                            onFavoritesTap();
+                          },
+                          icon: Icon(
+                            hasFavorites
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            size: 20,
+                            color: hasFavorites
+                                ? const Color(0xFFFF3B30)
+                                : AppColors.carbon,
+                          ),
+                          tooltip: 'Favorites (${favorites.length})',
+                        ),
+                        if (hasFavorites)
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF3B30),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.surfaceWhite,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
               ),
-              tooltip: 'Settings',
-            ),
+              const SizedBox(width: 8),
+
+              // Settings Button
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceWhite,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.borderMuted, width: 1),
+                ),
+                child: IconButton(
+                  onPressed: () {
+                    StorageService.instance.triggerHaptic();
+                    onSettingsTap();
+                  },
+                  icon: const Icon(
+                    Icons.settings_outlined,
+                    size: 20,
+                    color: AppColors.carbon,
+                  ),
+                  tooltip: 'Settings',
+                ),
+              ),
+            ],
           ),
         ],
       ),

@@ -18,6 +18,9 @@ class WallpaperFirestoreService {
   static final WallpaperFirestoreService instance = WallpaperFirestoreService._();
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  List<WallpaperModel> _memoryCache = [];
+
+  List<WallpaperModel> get cachedWallpapers => _memoryCache;
 
   CollectionReference<Map<String, dynamic>> get _wallpapersRef =>
       _firestore.collection('wallpapers');
@@ -171,6 +174,10 @@ class WallpaperFirestoreService {
           .map((doc) => WallpaperModel.fromFirestore(doc))
           .where((wp) => wp.hasValidPhoneAsset)
           .toList();
+
+      if (list.isNotEmpty) {
+        _memoryCache = list;
+      }
 
       return list;
     } catch (_) {

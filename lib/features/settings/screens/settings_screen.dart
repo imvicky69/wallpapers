@@ -18,8 +18,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   PackageInfo _packageInfo = PackageInfo(
     appName: 'Xweet Wallpapers',
     packageName: 'in.xweet.wallpapers',
-    version: '1.0.0',
-    buildNumber: '1',
+    version: '1.1.0',
+    buildNumber: '2',
     buildSignature: '',
   );
 
@@ -136,7 +136,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final versionDisplay = _packageInfo.version.isNotEmpty
         ? 'v${_packageInfo.version} (${_packageInfo.buildNumber})'
-        : 'v1.0.0 (1)';
+        : 'v1.1.0 (2)';
 
     return Scaffold(
       backgroundColor: AppColors.paper,

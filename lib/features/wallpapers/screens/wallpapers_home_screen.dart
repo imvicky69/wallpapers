@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/xweet_app_header.dart';
 import '../../settings/screens/settings_screen.dart';
+import 'favorites_screen.dart';
 import '../models/wallpaper_model.dart';
 import '../widgets/category_filter_bar.dart';
 import '../widgets/wallpaper_feed_view.dart';
@@ -52,6 +53,12 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
     );
   }
 
+  void _openFavorites() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const FavoritesScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -59,9 +66,10 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // 1. Header with logo, brand text and settings button
+            // 1. Header with logo, brand text, favorites and settings buttons
             XweetAppHeader(
               onSettingsTap: _openSettings,
+              onFavoritesTap: _openFavorites,
             ),
 
             // 2. Dynamic, tactile category filter chips with live counts

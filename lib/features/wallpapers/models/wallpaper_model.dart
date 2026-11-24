@@ -8,6 +8,7 @@ class WallpaperModel {
   final String description;
   final String category;
   final String collection;
+  final String aspectRatio;
   final String dominantColor;
   final String paletteHex;
   final List<String> palette;
@@ -33,6 +34,7 @@ class WallpaperModel {
     required this.description,
     required this.category,
     required this.collection,
+    this.aspectRatio = '16:9',
     required this.dominantColor,
     required this.paletteHex,
     required this.palette,
@@ -78,6 +80,7 @@ class WallpaperModel {
       description: data['description'] as String? ?? '',
       category: classification['category'] as String? ?? 'Curated',
       collection: classification['collection'] as String? ?? '',
+      aspectRatio: classification['aspectRatio'] as String? ?? '16:9',
       dominantColor: styling['dominantColor'] as String? ?? '#171815',
       paletteHex: styling['paletteHex'] as String? ?? '#D7F36A',
       palette: (styling['palette'] as List<dynamic>?)
@@ -152,13 +155,50 @@ class WallpaperModel {
   /// Check if the model has a valid phone asset
   bool get hasValidPhoneAsset => phoneThumbnailUrl.isNotEmpty;
 
-  /// Check if this wallpaper has an associated 4K desktop version available for custom framing
-  bool get canAdjustCrop =>
-      (desktopUrl != null && desktopUrl!.isNotEmpty) || hasPhoneCrop;
+  /// Whether this wallpaper is native portrait/mobile-only (i.e. has no 16:9 desktop master)
+  bool get isNativeMobileOnly {
+    // 1. Aspect ratio is explicitly vertical
+    final ar = aspectRatio.trim().toLowerCase();
+    if (ar == '9:16' || ar == '9:19.5' || ar == '9:20' || ar == 'portrait' || ar == 'vertical') {
+      return true;
+    }
+    // 2. Collection indicates mobile/lockscreen edition
+    final col = collection.trim().toLowerCase();
+    if (col.contains('mobile') || col.contains('lockscreen')) {
+      return true;
+    }
+    // 3. Category indicates vertical/mobile
+    final cat = category.trim().toLowerCase();
+    if (cat.contains('vertical') || cat.contains('mobile portrait') || cat.contains('aesthetic portrait')) {
+      return true;
+    }
+    // 4. Desktop URL is missing or identical to phone URL, or points to the /phone/ folder
+    if (desktopUrl == null || desktopUrl!.isEmpty) {
+      return true;
+    }
+    if (desktopUrl == phoneUrl) {
+      return true;
+    }
+    if (desktopUrl!.contains('/phone/')) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Check if this wallpaper has an associated 16:9 4K desktop master available for custom framing
+  bool get canAdjustCrop {
+    if (isNativeMobileOnly) return false;
+    if (desktopUrl == null || desktopUrl!.isEmpty) return false;
+    if (desktopUrl == phoneUrl) return false;
+    if (desktopUrl!.contains('/phone/')) return false;
+    return true;
+  }
 
   /// Resolves the full 4K Desktop Master URL for custom cropping
   String get fullDesktopUrl {
-    if (desktopUrl != null && desktopUrl!.isNotEmpty) {
+    if (desktopUrl != null &&
+        desktopUrl!.isNotEmpty &&
+        !desktopUrl!.contains('/phone/')) {
       return desktopUrl!;
     }
     return 'https://cdn.xweet.in/wallpapers/$slug.webp';

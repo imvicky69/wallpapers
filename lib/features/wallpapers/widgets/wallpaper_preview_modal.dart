@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../core/services/wallpaper_setter_service.dart';
 import '../../../core/storage/app_cache_manager.dart';
+import '../../../core/widgets/favorite_feedback.dart';
 import '../models/wallpaper_model.dart';
 import '../screens/wallpaper_crop_adjuster_screen.dart';
 import 'dominant_color_placeholder.dart';
@@ -415,7 +416,7 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
               ),
             ),
 
-          // 3. Top Control Bar (Close & Simulation Toggle)
+          // 3. Top Control Bar (Close, Favorite & Simulation Toggle)
           Positioned(
             top: 14,
             left: 16,
@@ -427,16 +428,51 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
                   icon: Icons.close_rounded,
                   onTap: () => Navigator.of(context).pop(),
                 ),
-                _buildCircleButton(
-                  icon: _showLockscreenOverlay
-                      ? Icons.visibility_rounded
-                      : Icons.visibility_off_rounded,
-                  onTap: () {
-                    StorageService.instance.triggerHaptic();
-                    setState(() {
-                      _showLockscreenOverlay = !_showLockscreenOverlay;
-                    });
-                  },
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ValueListenableBuilder<Set<String>>(
+                      valueListenable: StorageService.instance.favoritesNotifier,
+                      builder: (context, favorites, _) {
+                        final isFav = favorites.contains(wp.id);
+                        return _buildCircleButton(
+                          icon: isFav
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          iconColor: isFav ? const Color(0xFFFF3B30) : Colors.white,
+                          backgroundColor: isFav
+                              ? AppColors.surfaceWhite
+                              : AppColors.carbon.withValues(alpha: 0.55),
+                          border: isFav
+                              ? Border.all(color: const Color(0xFFFF3B30), width: 1.2)
+                              : null,
+                          onTap: () async {
+                            final added =
+                                await StorageService.instance.toggleFavorite(wp.id);
+                            if (context.mounted) {
+                              FavoriteFeedback.show(
+                                context,
+                                isAdded: added,
+                                title: wp.title,
+                              );
+                            }
+                          },
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 10),
+                    _buildCircleButton(
+                      icon: _showLockscreenOverlay
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
+                      onTap: () {
+                        StorageService.instance.triggerHaptic();
+                        setState(() {
+                          _showLockscreenOverlay = !_showLockscreenOverlay;
+                        });
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -582,15 +618,18 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
   Widget _buildCircleButton({
     required IconData icon,
     required VoidCallback onTap,
+    Color? iconColor,
+    Color? backgroundColor,
+    Border? border,
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.carbon.withValues(alpha: 0.55),
+        color: backgroundColor ?? AppColors.carbon.withValues(alpha: 0.55),
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+        border: border ?? Border.all(color: Colors.white.withValues(alpha: 0.2)),
       ),
       child: IconButton(
-        icon: Icon(icon, color: Colors.white, size: 20),
+        icon: Icon(icon, color: iconColor ?? Colors.white, size: 20),
         onPressed: onTap,
       ),
     );

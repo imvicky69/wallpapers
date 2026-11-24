@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/services/storage_service.dart';
+import '../../../core/widgets/favorite_feedback.dart';
 import '../models/wallpaper_model.dart';
 import 'wallpaper_thumbnail_image.dart';
 
@@ -99,6 +100,63 @@ class WallpaperCard extends StatelessWidget {
                       ),
                     ),
                   ),
+
+                // Heart Favorite Button with reactive status and tactile feedback
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: ValueListenableBuilder<Set<String>>(
+                    valueListenable: StorageService.instance.favoritesNotifier,
+                    builder: (context, favorites, _) {
+                      final isFav = favorites.contains(wallpaper.id);
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () async {
+                          final added =
+                              await StorageService.instance.toggleFavorite(wallpaper.id);
+                          if (context.mounted) {
+                            FavoriteFeedback.show(
+                              context,
+                              isAdded: added,
+                              title: wallpaper.title,
+                            );
+                          }
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: isFav
+                                ? AppColors.surfaceWhite
+                                : Colors.black.withValues(alpha: 0.38),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isFav
+                                  ? const Color(0xFFFF3B30)
+                                  : Colors.white.withValues(alpha: 0.25),
+                              width: 1.1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.25),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: Icon(
+                              isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                              size: 16,
+                              color: isFav ? const Color(0xFFFF3B30) : Colors.white,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
 
                 // Bottom metadata label
                 Positioned(
