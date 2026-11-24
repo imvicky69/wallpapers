@@ -1,7 +1,7 @@
 name: xweet_wallpapers
 description: "Xweet Wallpapers - Clean wallpapers app"
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.12.0-113.2.beta
