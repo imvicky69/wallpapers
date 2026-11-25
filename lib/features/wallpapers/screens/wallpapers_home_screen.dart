@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:home_widget/home_widget.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/home_widget_service.dart';
 import '../../../core/widgets/xweet_app_header.dart';
 import '../../settings/screens/settings_screen.dart';
 import 'favorites_screen.dart';
@@ -27,6 +31,48 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
     'Lockscreen',
   ];
   Map<String, int> _tagCounts = const {};
+  StreamSubscription<Uri?>? _widgetClickSub;
+  bool _isOpeningWidgetDeepLink = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initWidgetDeepLinks();
+  }
+
+  @override
+  void dispose() {
+    _widgetClickSub?.cancel();
+    super.dispose();
+  }
+
+  void _initWidgetDeepLinks() {
+    HomeWidget.initiallyLaunchedFromHomeWidget().then(_handleWidgetUri);
+    _widgetClickSub = HomeWidget.widgetClicked.listen(_handleWidgetUri);
+  }
+
+  Future<void> _handleWidgetUri(Uri? uri) async {
+    if (uri == null || _isOpeningWidgetDeepLink) return;
+    if (uri.scheme != 'xweet' || uri.host != 'wallpaper') return;
+
+    final wallpaperId =
+        uri.pathSegments.isNotEmpty ? uri.pathSegments.first.trim() : '';
+    if (wallpaperId.isEmpty) return;
+
+    _isOpeningWidgetDeepLink = true;
+    try {
+      final wallpaper =
+          await HomeWidgetService.instance.findWallpaperById(wallpaperId);
+      if (!mounted || wallpaper == null) return;
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        WallpaperPreviewModal.show(context, wallpaper);
+      });
+    } finally {
+      _isOpeningWidgetDeepLink = false;
+    }
+  }
 
   void _onCategorySelected(String category) {
     setState(() {

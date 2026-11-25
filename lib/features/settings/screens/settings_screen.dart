@@ -3,7 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/home_widget_service.dart';
 import '../../../core/services/storage_service.dart';
+import '../../../core/services/wallpaper_setter_service.dart';
 import '../../../core/storage/app_cache_manager.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -15,6 +17,10 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _hapticsEnabled;
+  late String _widgetSource;
+  late int _widgetApplyTarget;
+  bool _isPinSupported = false;
+  int _installedWidgetCount = 0;
   PackageInfo _packageInfo = PackageInfo(
     appName: 'Xweet Wallpapers',
     packageName: 'in.xweet.wallpapers',
@@ -27,7 +33,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _hapticsEnabled = StorageService.instance.hapticsEnabled;
+    _widgetSource = StorageService.instance.widgetSource;
+    _widgetApplyTarget = StorageService.instance.widgetApplyTargetId;
     _loadPackageInfo();
+    _loadWidgetStatus();
+  }
+
+  Future<void> _loadWidgetStatus() async {
+    final pinSupported = await HomeWidgetService.instance.isPinSupported();
+    final count = await HomeWidgetService.instance.getInstalledWidgetCount();
+    if (mounted) {
+      setState(() {
+        _isPinSupported = pinSupported;
+        _installedWidgetCount = count;
+      });
+    }
+  }
+
+  Future<void> _requestPinWidget() async {
+    StorageService.instance.triggerSelectionHaptic();
+    await HomeWidgetService.instance.requestPinWidget();
+    await Future.delayed(const Duration(milliseconds: 500));
+    await _loadWidgetStatus();
+  }
+
+  Future<void> _cycleWidgetNow() async {
+    StorageService.instance.triggerSelectionHaptic();
+    await HomeWidgetService.instance.cycleNextWallpaper();
+    StorageService.instance.triggerHeavyHaptic();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.carbon,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: Text(
+          'Home screen widget updated with next wallpaper',
+          style: GoogleFonts.outfit(
+            color: AppColors.paper,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadPackageInfo() async {
@@ -289,6 +337,188 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 24),
 
+          // Home Screen Widget Section Header
+          Text(
+            'HOME SCREEN WIDGET',
+            style: GoogleFonts.outfit(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: AppColors.terrain,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surfaceWhite,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.borderMuted),
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  leading: const Icon(Icons.widgets_rounded, color: AppColors.carbon, size: 22),
+                  title: Text(
+                    _installedWidgetCount > 0
+                        ? 'Home Widget Active ($_installedWidgetCount)'
+                        : 'Xweet Home Screen Widget',
+                    style: GoogleFonts.outfit(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.carbon,
+                      fontSize: 15,
+                    ),
+                  ),
+                  subtitle: Text(
+                    _isPinSupported
+                        ? 'Preview, cycle, and apply wallpapers from your home screen'
+                        : 'Long-press your home screen -> Widgets -> Xweet Wallpapers',
+                    style: GoogleFonts.outfit(
+                      fontSize: 12,
+                      color: AppColors.terrain,
+                    ),
+                  ),
+                  trailing: _isPinSupported
+                      ? TextButton(
+                          onPressed: _requestPinWidget,
+                          style: TextButton.styleFrom(
+                            backgroundColor: AppColors.signalLime,
+                            foregroundColor: AppColors.carbon,
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(50),
+                              side: const BorderSide(color: AppColors.carbon, width: 1),
+                            ),
+                          ),
+                          child: Text(
+                            'ADD',
+                            style: GoogleFonts.outfit(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
+                Divider(height: 1, color: AppColors.borderMuted),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Widget Feed Source',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.carbon,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Choose which wallpapers cycle when tapping NEXT',
+                        style: GoogleFonts.outfit(
+                          fontSize: 12,
+                          color: AppColors.terrain,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          _buildWidgetChoiceChip(
+                            label: 'All Wallpapers',
+                            selected: _widgetSource == 'all',
+                            onTap: () async {
+                              StorageService.instance.triggerSelectionHaptic();
+                              setState(() => _widgetSource = 'all');
+                              await HomeWidgetService.instance.setWidgetSource('all');
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          _buildWidgetChoiceChip(
+                            label: 'Favorites Only',
+                            selected: _widgetSource == 'favorites',
+                            onTap: () async {
+                              StorageService.instance.triggerSelectionHaptic();
+                              setState(() => _widgetSource = 'favorites');
+                              await HomeWidgetService.instance.setWidgetSource('favorites');
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: AppColors.borderMuted),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Quick Apply Target',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.carbon,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Screen used when tapping APPLY on the widget',
+                        style: GoogleFonts.outfit(
+                          fontSize: 12,
+                          color: AppColors.terrain,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: WallpaperTarget.values.map((target) {
+                          return _buildWidgetChoiceChip(
+                            label: target.label,
+                            selected: _widgetApplyTarget == target.id,
+                            onTap: () async {
+                              StorageService.instance.triggerSelectionHaptic();
+                              setState(() => _widgetApplyTarget = target.id);
+                              await HomeWidgetService.instance.setApplyTarget(target.id);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: AppColors.borderMuted),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  leading: const Icon(Icons.skip_next_rounded, color: AppColors.carbon, size: 22),
+                  title: Text(
+                    'Cycle Widget Wallpaper',
+                    style: GoogleFonts.outfit(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.carbon,
+                      fontSize: 15,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Advance the home screen widget to the next pick now',
+                    style: GoogleFonts.outfit(
+                      fontSize: 12,
+                      color: AppColors.terrain,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.terrain),
+                  onTap: _cycleWidgetNow,
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 24),
+
           // Cache & Storage Section Header
           Text(
             'CACHE & STORAGE',
@@ -447,6 +677,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 24),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWidgetChoiceChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(50),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.signalLime : AppColors.paper,
+          borderRadius: BorderRadius.circular(50),
+          border: Border.all(
+            color: selected ? AppColors.carbon : AppColors.borderMuted,
+            width: selected ? 1.3 : 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.outfit(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            color: AppColors.carbon,
+          ),
+        ),
       ),
     );
   }

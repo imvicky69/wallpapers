@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/services/home_widget_service.dart';
 import '../models/wallpaper_model.dart';
 
 class WallpaperPageResult {
@@ -177,6 +180,7 @@ class WallpaperFirestoreService {
 
       if (list.isNotEmpty) {
         _memoryCache = list;
+        unawaited(HomeWidgetService.instance.saveCatalogSnapshot(list));
       }
 
       return list;

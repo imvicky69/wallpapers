@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/home_widget_service.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../core/services/wallpaper_setter_service.dart';
 import '../../../core/storage/app_cache_manager.dart';
@@ -36,7 +39,66 @@ class WallpaperPreviewModal extends StatefulWidget {
 class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
   bool _showLockscreenOverlay = true;
   bool _isApplying = false;
+  bool _isSyncingWidget = false;
+  bool _showPinPrompt = false;
+  String? _widgetBannerText;
+  Timer? _widgetBannerTimer;
   String _applyingStep = '';
+
+  @override
+  void dispose() {
+    _widgetBannerTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _handleSendToWidget() async {
+    if (_isSyncingWidget) return;
+    StorageService.instance.triggerHaptic();
+    setState(() {
+      _isSyncingWidget = true;
+    });
+
+    try {
+      await HomeWidgetService.instance.syncWallpaperToWidget(widget.wallpaper);
+      final installedCount =
+          await HomeWidgetService.instance.getInstalledWidgetCount();
+      final pinSupported = await HomeWidgetService.instance.isPinSupported();
+
+      if (!mounted) return;
+      StorageService.instance.triggerHeavyHaptic();
+      _showWidgetBanner(
+        installedCount > 0
+            ? 'Updated on your Home Screen widget'
+            : 'Synced for Home Screen widget',
+        showPin: installedCount == 0 && pinSupported,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _showWidgetBanner('Could not sync to widget');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSyncingWidget = false;
+        });
+      }
+    }
+  }
+
+  void _showWidgetBanner(String message, {bool showPin = false}) {
+    _widgetBannerTimer?.cancel();
+    setState(() {
+      _widgetBannerText = message;
+      _showPinPrompt = showPin;
+    });
+    _widgetBannerTimer = Timer(const Duration(milliseconds: 3000), () {
+      if (mounted) {
+        setState(() {
+          _widgetBannerText = null;
+          _showPinPrompt = false;
+        });
+      }
+    });
+  }
 
   Future<void> _handleApply(WallpaperTarget target) async {
     Navigator.of(context).pop(); // Close selection dialog
@@ -462,6 +524,13 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
                     ),
                     const SizedBox(width: 10),
                     _buildCircleButton(
+                      icon: _isSyncingWidget
+                          ? Icons.hourglass_top_rounded
+                          : Icons.widgets_rounded,
+                      onTap: _handleSendToWidget,
+                    ),
+                    const SizedBox(width: 10),
+                    _buildCircleButton(
                       icon: _showLockscreenOverlay
                           ? Icons.visibility_rounded
                           : Icons.visibility_off_rounded,
@@ -477,6 +546,78 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
               ],
             ),
           ),
+
+          // 3b. In-Modal Home Widget Feedback Banner
+          if (_widgetBannerText != null)
+            Positioned(
+              top: 70,
+              left: 20,
+              right: 20,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.carbon.withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.signalLime,
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.widgets_rounded,
+                        color: AppColors.signalLime,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          _widgetBannerText!,
+                          style: GoogleFonts.outfit(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.paper,
+                          ),
+                        ),
+                      ),
+                      if (_showPinPrompt) ...[
+                        const SizedBox(width: 10),
+                        GestureDetector(
+                          onTap: () async {
+                            StorageService.instance.triggerSelectionHaptic();
+                            await HomeWidgetService.instance.requestPinWidget();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.signalLime,
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            child: Text(
+                              'ADD WIDGET',
+                              style: GoogleFonts.outfit(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.carbon,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
           // 4. Bottom Info Sheet & Direct Apply Action
           Positioned(

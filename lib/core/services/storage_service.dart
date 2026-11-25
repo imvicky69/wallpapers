@@ -10,6 +10,9 @@ class StorageService {
 
   static const String _keyHapticsEnabled = 'haptics_enabled';
   static const String _keyFavorites = 'favorite_wallpaper_ids';
+  static const String _keyWidgetSource = 'widget_source';
+  static const String _keyWidgetApplyTarget = 'widget_apply_target';
+  static const String _keyWidgetCatalogSnapshot = 'widget_catalog_snapshot';
 
   /// Reactive notifier for real-time favorite status across feed, cards, modal and header
   final ValueNotifier<Set<String>> favoritesNotifier = ValueNotifier<Set<String>>({});
@@ -24,6 +27,26 @@ class StorageService {
 
   Future<void> setHapticsEnabled(bool value) async {
     await _prefs.setBool(_keyHapticsEnabled, value);
+  }
+
+  /// Source pool for widget cycling: 'all' or 'favorites'
+  String get widgetSource => _prefs.getString(_keyWidgetSource) ?? 'all';
+
+  Future<void> setWidgetSource(String value) async {
+    await _prefs.setString(_keyWidgetSource, value);
+  }
+
+  /// Target screen ID for home widget quick-apply: 1 (Home), 2 (Lock), 3 (Both)
+  int get widgetApplyTargetId => _prefs.getInt(_keyWidgetApplyTarget) ?? 3;
+
+  Future<void> setWidgetApplyTargetId(int value) async {
+    await _prefs.setInt(_keyWidgetApplyTarget, value);
+  }
+
+  String? get widgetCatalogSnapshot => _prefs.getString(_keyWidgetCatalogSnapshot);
+
+  Future<void> setWidgetCatalogSnapshot(String json) async {
+    await _prefs.setString(_keyWidgetCatalogSnapshot, json);
   }
 
   /// Check if a wallpaper ID is currently favorited

@@ -111,6 +111,74 @@ class WallpaperModel {
     );
   }
 
+  /// Serializes model to a flat JSON map for local widget snapshot persistence
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'slug': slug,
+      'title': title,
+      'description': description,
+      'category': category,
+      'collection': collection,
+      'aspectRatio': aspectRatio,
+      'dominantColor': dominantColor,
+      'paletteHex': paletteHex,
+      'palette': palette,
+      'tags': tags,
+      'phoneUrl': phoneUrl,
+      'phoneThumbnailUrl': phoneThumbnailUrl,
+      'desktopUrl': desktopUrl,
+      'desktopThumbnailUrl': desktopThumbnailUrl,
+      'authorName': authorName,
+      'authorUsername': authorUsername,
+      'isFeatured': isFeatured,
+      'isNew': isNew,
+      'hasPhoneCrop': hasPhoneCrop,
+      'hasDedicatedPhone': hasDedicatedPhone,
+      'phoneCropCoords': phoneCropCoords,
+      'createdAt': createdAt,
+      'publishedAt': publishedAt,
+    };
+  }
+
+  /// Restores model from a flat JSON map created by [toJson]
+  factory WallpaperModel.fromJson(Map<String, dynamic> json) {
+    return WallpaperModel(
+      id: json['id'] as String? ?? '',
+      slug: json['slug'] as String? ?? (json['id'] as String? ?? ''),
+      title: json['title'] as String? ?? 'Untitled Wallpaper',
+      description: json['description'] as String? ?? '',
+      category: json['category'] as String? ?? 'Curated',
+      collection: json['collection'] as String? ?? '',
+      aspectRatio: json['aspectRatio'] as String? ?? '16:9',
+      dominantColor: json['dominantColor'] as String? ?? '#171815',
+      paletteHex: json['paletteHex'] as String? ?? '#D7F36A',
+      palette: (json['palette'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
+      tags: (json['tags'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
+      phoneUrl: json['phoneUrl'] as String? ?? '',
+      phoneThumbnailUrl: json['phoneThumbnailUrl'] as String? ?? '',
+      desktopUrl: json['desktopUrl'] as String?,
+      desktopThumbnailUrl: json['desktopThumbnailUrl'] as String?,
+      authorName: json['authorName'] as String? ?? 'Xweet',
+      authorUsername: json['authorUsername'] as String? ?? 'xweet',
+      isFeatured: json['isFeatured'] as bool? ?? false,
+      isNew: json['isNew'] as bool? ?? false,
+      hasPhoneCrop: json['hasPhoneCrop'] as bool? ?? false,
+      hasDedicatedPhone: json['hasDedicatedPhone'] as bool? ?? false,
+      phoneCropCoords: json['phoneCropCoords'] as Map<String, dynamic>?,
+      createdAt: json['createdAt'] is num
+          ? (json['createdAt'] as num).toInt()
+          : null,
+      publishedAt: json['publishedAt'] as String?,
+    );
+  }
+
   /// Safe parsed Dominant Color for zero-latency UI placeholders
   Color get dominantColorParsed {
     return parseHexColor(dominantColor, fallback: const Color(0xFF171815));

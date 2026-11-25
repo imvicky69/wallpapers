@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/constants/app_constants.dart';
 import 'core/firebase/firebase_options.dart';
+import 'core/services/home_widget_service.dart';
 import 'core/services/storage_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/wallpapers/screens/wallpapers_home_screen.dart';
@@ -12,6 +13,9 @@ Future<void> main() async {
 
   // Initialize persistent preferences
   await StorageService.instance.init();
+
+  // Register Android home screen widget interactivity callback and sync target
+  await HomeWidgetService.instance.init();
 
   // Initialize Firebase with verified project options
   await Firebase.initializeApp(
