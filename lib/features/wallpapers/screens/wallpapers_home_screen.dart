@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/services/home_widget_service.dart';
 import '../../../core/widgets/xweet_app_header.dart';
 import '../../settings/screens/settings_screen.dart';
+import '../../widgets/screens/clock_widget_studio_screen.dart';
 import 'favorites_screen.dart';
 import '../models/wallpaper_model.dart';
 import '../widgets/category_filter_bar.dart';
@@ -53,7 +54,20 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
 
   Future<void> _handleWidgetUri(Uri? uri) async {
     if (uri == null || _isOpeningWidgetDeepLink) return;
-    if (uri.scheme != 'xweet' || uri.host != 'wallpaper') return;
+    if (uri.scheme != 'xweet') return;
+
+    if (uri.host == 'clock') {
+      final targetTab = uri.pathSegments.contains('flip')
+          ? ClockStudioTab.flip
+          : ClockStudioTab.classic;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _openClockStudio(initialTab: targetTab);
+      });
+      return;
+    }
+
+    if (uri.host != 'wallpaper') return;
 
     final wallpaperId =
         uri.pathSegments.isNotEmpty ? uri.pathSegments.first.trim() : '';
@@ -102,6 +116,14 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
   void _openFavorites() {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const FavoritesScreen()),
+    );
+  }
+
+  void _openClockStudio({ClockStudioTab initialTab = ClockStudioTab.classic}) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ClockWidgetStudioScreen(initialTab: initialTab),
+      ),
     );
   }
 

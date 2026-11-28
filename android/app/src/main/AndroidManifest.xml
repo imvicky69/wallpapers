@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:label="Xweet Wallpapers"
@@ -43,6 +44,35 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/xweet_wallpaper_widget_info" />
+        </receiver>
+
+        <!-- Apple-Style Clock Home Screen Widget Provider -->
+        <receiver
+            android:name=".XweetClockWidgetProvider"
+            android:exported="true"
+            android:label="@string/clock_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/xweet_clock_widget_info" />
+        </receiver>
+
+        <!-- Minimal Split-Flap Flip Clock Home Screen Widget Provider -->
+        <receiver
+            android:name=".XweetFlipClockWidgetProvider"
+            android:exported="true"
+            android:label="@string/flip_clock_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="in.xweet.wallpapers.ACTION_MINUTE_FLIP" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/xweet_flip_clock_widget_info" />
         </receiver>
 
         <!-- Background receiver for interactive home screen widget actions -->

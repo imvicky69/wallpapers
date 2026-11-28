@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../features/wallpapers/models/apple_pair_style_config.dart';
 
 class StorageService {
   StorageService._();
@@ -13,6 +14,9 @@ class StorageService {
   static const String _keyWidgetSource = 'widget_source';
   static const String _keyWidgetApplyTarget = 'widget_apply_target';
   static const String _keyWidgetCatalogSnapshot = 'widget_catalog_snapshot';
+  static const String _keyClockWidgetConfig = 'clock_widget_config';
+  static const String _keyFlipClockConfig = 'flip_clock_config';
+  static const String _keyApplePairStyleConfig = 'apple_pair_style_config';
 
   /// Reactive notifier for real-time favorite status across feed, cards, modal and header
   final ValueNotifier<Set<String>> favoritesNotifier = ValueNotifier<Set<String>>({});
@@ -47,6 +51,27 @@ class StorageService {
 
   Future<void> setWidgetCatalogSnapshot(String json) async {
     await _prefs.setString(_keyWidgetCatalogSnapshot, json);
+  }
+
+  String? get clockWidgetConfigJson => _prefs.getString(_keyClockWidgetConfig);
+
+  Future<void> setClockWidgetConfigJson(String json) async {
+    await _prefs.setString(_keyClockWidgetConfig, json);
+  }
+
+  String? get flipClockConfigJson => _prefs.getString(_keyFlipClockConfig);
+
+  Future<void> setFlipClockConfigJson(String json) async {
+    await _prefs.setString(_keyFlipClockConfig, json);
+  }
+
+  ApplePairStyleConfig get applePairStyleConfig =>
+      ApplePairStyleConfig.fromJsonString(
+        _prefs.getString(_keyApplePairStyleConfig),
+      );
+
+  Future<void> setApplePairStyleConfig(ApplePairStyleConfig config) async {
+    await _prefs.setString(_keyApplePairStyleConfig, config.toJsonString());
   }
 
   /// Check if a wallpaper ID is currently favorited

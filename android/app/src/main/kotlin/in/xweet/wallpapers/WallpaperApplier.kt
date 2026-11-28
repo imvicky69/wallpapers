@@ -21,32 +21,68 @@ object WallpaperApplier {
         cause: Throwable? = null,
     ) : Exception(message, cause)
 
+    fun supportsPairedWallpaper(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+
     /**
      * Decodes [filePath] and applies it to the requested Android wallpaper [target].
      * Must be invoked off the main thread.
      */
     fun applyFromFile(context: Context, filePath: String?, target: Int = TARGET_BOTH) {
-        if (filePath.isNullOrBlank()) {
-            throw ApplyException("INVALID_PATH", "File path cannot be null or empty")
+        validateFile(filePath, label = "Wallpaper file")
+
+        val manager = WallpaperManager.getInstance(context.applicationContext)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val flags = when (target) {
+                TARGET_HOME -> WallpaperManager.FLAG_SYSTEM
+                TARGET_LOCK -> WallpaperManager.FLAG_LOCK
+                else -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
+            }
+            decodeAndSet(manager, filePath!!, flags)
+        } else {
+            decodeAndSet(manager, filePath!!, flags = null)
+        }
+    }
+
+    /**
+     * Applies [lockFilePath] to the lock screen and [homeFilePath] to the home screen.
+     * Requires Android N (API 24+) for independent lock/system wallpaper flags.
+     */
+    fun applyPairedFromFiles(
+        context: Context,
+        lockFilePath: String?,
+        homeFilePath: String?,
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            throw ApplyException(
+                "UNSUPPORTED_OS",
+                "Paired Lock & Home wallpapers require Android 7.0 or higher",
+            )
         }
 
+        validateFile(lockFilePath, label = "Lock screen wallpaper file")
+        validateFile(homeFilePath, label = "Home screen wallpaper file")
+
+        val manager = WallpaperManager.getInstance(context.applicationContext)
+        decodeAndSet(manager, lockFilePath!!, WallpaperManager.FLAG_LOCK)
+        decodeAndSet(manager, homeFilePath!!, WallpaperManager.FLAG_SYSTEM)
+    }
+
+    private fun validateFile(filePath: String?, label: String) {
+        if (filePath.isNullOrBlank()) {
+            throw ApplyException("INVALID_PATH", "$label path cannot be null or empty")
+        }
         val file = File(filePath)
         if (!file.exists()) {
-            throw ApplyException("FILE_NOT_FOUND", "Wallpaper file does not exist")
+            throw ApplyException("FILE_NOT_FOUND", "$label does not exist")
         }
+    }
 
+    private fun decodeAndSet(manager: WallpaperManager, filePath: String, flags: Int?) {
         val bitmap = BitmapFactory.decodeFile(filePath)
             ?: throw ApplyException("DECODE_FAILED", "Failed to decode wallpaper image")
 
         try {
-            val manager = WallpaperManager.getInstance(context.applicationContext)
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                val flags = when (target) {
-                    TARGET_HOME -> WallpaperManager.FLAG_SYSTEM
-                    TARGET_LOCK -> WallpaperManager.FLAG_LOCK
-                    else -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
-                }
+            if (flags != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 manager.setBitmap(bitmap, null, true, flags)
             } else {
                 manager.setBitmap(bitmap)

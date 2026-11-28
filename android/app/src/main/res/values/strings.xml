@@ -2,4 +2,8 @@
 <resources>
     <string name="widget_name">Xweet Wallpapers</string>
     <string name="widget_description">Preview curated Xweet wallpapers, cycle to the next pick, and apply directly to your screen.</string>
+    <string name="clock_widget_name">Xweet Clock</string>
+    <string name="clock_widget_description">Customizable Apple-style clock widget with multiple themes, layouts, and wallpaper glass mode.</string>
+    <string name="flip_clock_widget_name">Xweet Flip Clock</string>
+    <string name="flip_clock_widget_description">Minimal split-flap full clock widget that flips cleanly on every minute.</string>
 </resources>

@@ -10,6 +10,7 @@ import '../../../core/services/wallpaper_setter_service.dart';
 import '../../../core/storage/app_cache_manager.dart';
 import '../../../core/widgets/favorite_feedback.dart';
 import '../models/wallpaper_model.dart';
+import '../screens/apple_style_wallpaper_screen.dart';
 import '../screens/wallpaper_crop_adjuster_screen.dart';
 import 'dominant_color_placeholder.dart';
 
@@ -276,14 +277,15 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
     StorageService.instance.triggerHaptic();
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.paper,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,7 +300,7 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
                 Text(
                   'Set Wallpaper',
                   style: GoogleFonts.outfit(
@@ -307,7 +309,7 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
                     color: AppColors.carbon,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   'Choose where you would like to apply this wallpaper:',
                   style: GoogleFonts.outfit(
@@ -315,28 +317,42 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
                     color: AppColors.terrain,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 _buildApplyOption(
                   icon: Icons.lock_rounded,
                   title: 'Lock Screen',
                   subtitle: 'Optimized for high-resolution 1290x2796 lockscreen display',
                   onTap: () => _handleApply(WallpaperTarget.lock),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _buildApplyOption(
                   icon: Icons.home_rounded,
                   title: 'Home Screen',
                   subtitle: 'Set directly as your application grid background',
                   onTap: () => _handleApply(WallpaperTarget.home),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _buildApplyOption(
                   icon: Icons.smartphone_rounded,
                   title: 'Both Screens',
                   subtitle: 'Apply across both home and lockscreen simultaneously',
                   onTap: () => _handleApply(WallpaperTarget.both),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
+                _buildApplyOption(
+                  icon: Icons.auto_awesome_rounded,
+                  title: 'Apple Style (Lock + Blur Home)',
+                  subtitle: 'Sharp lockscreen + customizable blurred home screen',
+                  badge: 'PAIR',
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    AppleStyleWallpaperScreen.open(
+                      context,
+                      wallpaper: widget.wallpaper,
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
               ],
             ),
           ),
@@ -350,6 +366,7 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    String? badge,
   }) {
     return InkWell(
       onTap: () {
@@ -360,9 +377,14 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.surfaceWhite,
+          color: badge != null
+              ? AppColors.signalLime.withValues(alpha: 0.16)
+              : AppColors.surfaceWhite,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.borderMuted, width: 1),
+          border: Border.all(
+            color: badge != null ? AppColors.carbon : AppColors.borderMuted,
+            width: badge != null ? 1.3 : 1,
+          ),
         ),
         child: Row(
           children: [
@@ -370,9 +392,11 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: AppColors.paper,
+                color: badge != null ? AppColors.signalLime : AppColors.paper,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.borderMuted),
+                border: Border.all(
+                  color: badge != null ? AppColors.carbon : AppColors.borderMuted,
+                ),
               ),
               child: Icon(icon, color: AppColors.carbon, size: 20),
             ),
@@ -381,13 +405,42 @@ class _WallpaperPreviewModalState extends State<WallpaperPreviewModal> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.outfit(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.carbon,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          style: GoogleFonts.outfit(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.carbon,
+                          ),
+                        ),
+                      ),
+                      if (badge != null) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.signalLime,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.carbon, width: 1),
+                          ),
+                          child: Text(
+                            badge,
+                            style: GoogleFonts.outfit(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.carbon,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(

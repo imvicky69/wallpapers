@@ -43,38 +43,47 @@ class XweetAppHeader extends StatelessWidget {
 
           // Brand Wordmark
           Expanded(
-            child: Row(
-              children: [
-                Text(
-                  'XWEET',
-                  style: GoogleFonts.outfit(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.carbon,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.signalLime,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppColors.carbon, width: 1),
-                  ),
-                  child: Text(
-                    'WALLPAPERS',
-                    style: GoogleFonts.outfit(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.carbon,
-                      letterSpacing: 0.6,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'XWEET',
+                      style: GoogleFonts.outfit(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.carbon,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.signalLime,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppColors.carbon, width: 1),
+                      ),
+                      child: Text(
+                        'WALLPAPERS',
+                        style: GoogleFonts.outfit(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.carbon,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
+          const SizedBox(width: 12),
 
           // Action Buttons: Favorites & Settings
           Row(

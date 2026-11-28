@@ -1,0 +1,422 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/flip_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/flip_widget_container_dark">
+
+    <LinearLayout
+        android:id="@+id/flip_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="7dp">
+
+        <!-- Optional Minimal Date Strip -->
+        <LinearLayout
+            android:id="@+id/flip_date_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextClock
+                android:id="@+id/flip_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:format12Hour="EEE d"
+                android:format24Hour="EEE d"
+                android:letterSpacing="0.1"
+                android:maxLines="1"
+                android:textAllCaps="true"
+                android:textColor="#8E9088"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Dual Split-Flap Tiles -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <!-- HOURS FLIPPER -->
+            <ViewFlipper
+                android:id="@+id/flip_hour_flipper"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:animateFirstView="false"
+                android:inAnimation="@anim/flip_card_in"
+                android:outAnimation="@anim/flip_card_out">
+
+                <!-- Hour Card A -->
+                <FrameLayout
+                    android:id="@+id/flip_hour_card_a"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/flip_tile_dark">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="vertical"
+                        android:weightSum="2">
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/flip_top_sheen" />
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/flip_bottom_shade" />
+                    </LinearLayout>
+
+                    <TextClock
+                        android:id="@+id/flip_hour_text_a"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif-black"
+                        android:fontFeatureSettings="tnum"
+                        android:format12Hour="hh"
+                        android:format24Hour="HH"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.04"
+                        android:maxLines="1"
+                        android:textColor="#F0EFE6"
+                        android:textSize="64sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/flip_hour_old_a"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif-black"
+                        android:fontFeatureSettings="tnum"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.04"
+                        android:maxLines="1"
+                        android:text="12"
+                        android:textColor="#F0EFE6"
+                        android:textSize="64sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <TextClock
+                        android:id="@+id/flip_ampm_a"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top|start"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginTop="8dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:format12Hour="a"
+                        android:format24Hour=""
+                        android:textColor="#8E9088"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+
+                    <FrameLayout
+                        android:id="@+id/flip_hour_hinge_a"
+                        android:layout_width="match_parent"
+                        android:layout_height="2.5dp"
+                        android:layout_gravity="center_vertical"
+                        android:background="#CC090A08" />
+
+                    <FrameLayout
+                        android:layout_width="4dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="center_vertical|start"
+                        android:layout_marginStart="2dp"
+                        android:background="@drawable/flip_hinge_pin" />
+
+                    <FrameLayout
+                        android:layout_width="4dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="center_vertical|end"
+                        android:layout_marginEnd="2dp"
+                        android:background="@drawable/flip_hinge_pin" />
+                </FrameLayout>
+
+                <!-- Hour Card B -->
+                <FrameLayout
+                    android:id="@+id/flip_hour_card_b"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/flip_tile_dark">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="vertical"
+                        android:weightSum="2">
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/flip_top_sheen" />
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/flip_bottom_shade" />
+                    </LinearLayout>
+
+                    <TextClock
+                        android:id="@+id/flip_hour_text_b"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif-black"
+                        android:fontFeatureSettings="tnum"
+                        android:format12Hour="hh"
+                        android:format24Hour="HH"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.04"
+                        android:maxLines="1"
+                        android:textColor="#F0EFE6"
+                        android:textSize="64sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/flip_hour_old_b"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif-black"
+                        android:fontFeatureSettings="tnum"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.04"
+                        android:maxLines="1"
+                        android:text="12"
+                        android:textColor="#F0EFE6"
+                        android:textSize="64sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <TextClock
+                        android:id="@+id/flip_ampm_b"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="top|start"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginTop="8dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:format12Hour="a"
+                        android:format24Hour=""
+                        android:textColor="#8E9088"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+
+                    <FrameLayout
+                        android:id="@+id/flip_hour_hinge_b"
+                        android:layout_width="match_parent"
+                        android:layout_height="2.5dp"
+                        android:layout_gravity="center_vertical"
+                        android:background="#CC090A08" />
+
+                    <FrameLayout
+                        android:layout_width="4dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="center_vertical|start"
+                        android:layout_marginStart="2dp"
+                        android:background="@drawable/flip_hinge_pin" />
+
+                    <FrameLayout
+                        android:layout_width="4dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="center_vertical|end"
+                        android:layout_marginEnd="2dp"
+                        android:background="@drawable/flip_hinge_pin" />
+                </FrameLayout>
+            </ViewFlipper>
+
+            <FrameLayout
+                android:layout_width="6dp"
+                android:layout_height="match_parent" />
+
+            <!-- MINUTES FLIPPER -->
+            <ViewFlipper
+                android:id="@+id/flip_min_flipper"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:animateFirstView="false"
+                android:inAnimation="@anim/flip_card_in"
+                android:outAnimation="@anim/flip_card_out">
+
+                <!-- Minute Card A -->
+                <FrameLayout
+                    android:id="@+id/flip_min_card_a"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/flip_tile_dark">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="vertical"
+                        android:weightSum="2">
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/flip_top_sheen" />
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/flip_bottom_shade" />
+                    </LinearLayout>
+
+                    <TextClock
+                        android:id="@+id/flip_min_text_a"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif-black"
+                        android:fontFeatureSettings="tnum"
+                        android:format12Hour="mm"
+                        android:format24Hour="mm"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.04"
+                        android:maxLines="1"
+                        android:textColor="#F0EFE6"
+                        android:textSize="64sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/flip_min_old_a"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif-black"
+                        android:fontFeatureSettings="tnum"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.04"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#F0EFE6"
+                        android:textSize="64sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <FrameLayout
+                        android:id="@+id/flip_min_hinge_a"
+                        android:layout_width="match_parent"
+                        android:layout_height="2.5dp"
+                        android:layout_gravity="center_vertical"
+                        android:background="#CC090A08" />
+
+                    <FrameLayout
+                        android:layout_width="4dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="center_vertical|start"
+                        android:layout_marginStart="2dp"
+                        android:background="@drawable/flip_hinge_pin" />
+
+                    <FrameLayout
+                        android:layout_width="4dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="center_vertical|end"
+                        android:layout_marginEnd="2dp"
+                        android:background="@drawable/flip_hinge_pin" />
+                </FrameLayout>
+
+                <!-- Minute Card B -->
+                <FrameLayout
+                    android:id="@+id/flip_min_card_b"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/flip_tile_dark">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="vertical"
+                        android:weightSum="2">
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/flip_top_sheen" />
+
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/flip_bottom_shade" />
+                    </LinearLayout>
+
+                    <TextClock
+                        android:id="@+id/flip_min_text_b"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif-black"
+                        android:fontFeatureSettings="tnum"
+                        android:format12Hour="mm"
+                        android:format24Hour="mm"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.04"
+                        android:maxLines="1"
+                        android:textColor="#F0EFE6"
+                        android:textSize="64sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/flip_min_old_b"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:fontFamily="sans-serif-black"
+                        android:fontFeatureSettings="tnum"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.04"
+                        android:maxLines="1"
+                        android:text="00"
+                        android:textColor="#F0EFE6"
+                        android:textSize="64sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <FrameLayout
+                        android:id="@+id/flip_min_hinge_b"
+                        android:layout_width="match_parent"
+                        android:layout_height="2.5dp"
+                        android:layout_gravity="center_vertical"
+                        android:background="#CC090A08" />
+
+                    <FrameLayout
+                        android:layout_width="4dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="center_vertical|start"
+                        android:layout_marginStart="2dp"
+                        android:background="@drawable/flip_hinge_pin" />
+
+                    <FrameLayout
+                        android:layout_width="4dp"
+                        android:layout_height="11dp"
+                        android:layout_gravity="center_vertical|end"
+                        android:layout_marginEnd="2dp"
+                        android:background="@drawable/flip_hinge_pin" />
+                </FrameLayout>
+            </ViewFlipper>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

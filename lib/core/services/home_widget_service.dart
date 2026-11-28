@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../../features/wallpapers/data/wallpaper_firestore_service.dart';
 import '../../features/wallpapers/models/wallpaper_model.dart';
+import '../models/clock_widget_config.dart';
 import '../storage/app_cache_manager.dart';
 import 'storage_service.dart';
 
@@ -30,6 +32,10 @@ class HomeWidgetService {
 
   static const String qualifiedAndroidName =
       'in.xweet.wallpapers.XweetWallpaperWidgetProvider';
+  static const String qualifiedClockAndroidName =
+      'in.xweet.wallpapers.XweetClockWidgetProvider';
+  static const String qualifiedFlipClockAndroidName =
+      'in.xweet.wallpapers.XweetFlipClockWidgetProvider';
 
   static const String keyWallpaperId = 'widget_wallpaper_id';
   static const String keyWallpaperTitle = 'widget_wallpaper_title';
@@ -38,6 +44,21 @@ class HomeWidgetService {
   static const String keyFullPath = 'widget_full_path';
   static const String keyPhoneUrl = 'widget_phone_url';
   static const String keyApplyTarget = 'widget_apply_target';
+
+  static const String keyClockLayoutStyle = 'clock_layout_style';
+  static const String keyClockThemeId = 'clock_theme_id';
+  static const String keyClockAccentHex = 'clock_accent_hex';
+  static const String keyClockUse24h = 'clock_use_24h';
+  static const String keyClockShowDate = 'clock_show_date';
+  static const String keyClockPillLabel = 'clock_pill_label';
+  static const String keyClockWallpaperPath = 'clock_wallpaper_path';
+
+  static const String keyFlipThemeId = 'flip_clock_theme_id';
+  static const String keyFlipUse24h = 'flip_clock_use_24h';
+  static const String keyFlipShowDate = 'flip_clock_show_date';
+
+  static const MethodChannel _utilsChannel =
+      MethodChannel('in.xweet.wallpapers/widget_utils');
 
   bool _initialized = false;
 
@@ -131,8 +152,139 @@ class HomeWidgetService {
 
     if (updateNative) {
       await HomeWidget.updateWidget(qualifiedAndroidName: qualifiedAndroidName);
+      if (getClockConfig().theme.isWallpaperBackdrop) {
+        await HomeWidget.updateWidget(
+          qualifiedAndroidName: qualifiedClockAndroidName,
+        );
+      }
     }
   }
+
+  /// Returns the saved Apple-style clock widget configuration.
+  ClockWidgetConfig getClockConfig() {
+    return ClockWidgetConfig.decode(
+      StorageService.instance.clockWidgetConfigJson,
+    );
+  }
+
+  /// Saves and pushes [config] (plus optional [backdropWallpaper]) to the
+  /// Android Apple-style clock widget.
+  Future<void> saveAndSyncClockConfig(
+    ClockWidgetConfig config, {
+    WallpaperModel? backdropWallpaper,
+  }) async {
+    await StorageService.instance.setClockWidgetConfigJson(config.encode());
+    if (kIsWeb || !Platform.isAndroid) return;
+
+    final futures = <Future<dynamic>>[
+      HomeWidget.saveWidgetData<String>(keyClockLayoutStyle, config.layout.id),
+      HomeWidget.saveWidgetData<String>(keyClockThemeId, config.theme.id),
+      HomeWidget.saveWidgetData<String?>(keyClockAccentHex, config.accentHex),
+      HomeWidget.saveWidgetData<bool>(keyClockUse24h, config.use24Hour),
+      HomeWidget.saveWidgetData<bool>(keyClockShowDate, config.showDate),
+      HomeWidget.saveWidgetData<String>(keyClockPillLabel, config.pillLabel),
+    ];
+
+    if (backdropWallpaper != null) {
+      final url = backdropWallpaper.phoneThumbnailUrl.isNotEmpty
+          ? backdropWallpaper.phoneThumbnailUrl
+          : backdropWallpaper.phoneUrl;
+      if (url.isNotEmpty) {
+        final file = await AppCacheManager.getOrDownloadFile(url);
+        final bytes = await file.readAsBytes();
+        futures.add(
+          HomeWidget.saveFile(keyClockWallpaperPath, bytes, extension: 'webp'),
+        );
+      }
+    }
+
+    await Future.wait(futures);
+    await HomeWidget.updateWidget(
+      qualifiedAndroidName: qualifiedClockAndroidName,
+    );
+  }
+
+  Future<void> requestPinClockWidget() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    await HomeWidget.requestPinWidget(
+      qualifiedAndroidName: qualifiedClockAndroidName,
+    );
+  }
+
+  Future<int> getInstalledClockWidgetCount() async {
+    if (kIsWeb || !Platform.isAndroid) return 0;
+    try {
+      final installed = await HomeWidget.getInstalledWidgets();
+      return installed
+          .where((w) =>
+              w.androidClassName?.contains('XweetClockWidgetProvider') == true)
+          .length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Returns the saved minimal Flip Clock widget configuration.
+  FlipClockConfig getFlipClockConfig() {
+    return FlipClockConfig.decode(
+      StorageService.instance.flipClockConfigJson,
+    );
+  }
+
+  /// Saves and pushes [config] to the Android Flip Clock widget.
+  Future<void> saveAndSyncFlipClockConfig(FlipClockConfig config) async {
+    await StorageService.instance.setFlipClockConfigJson(config.encode());
+    if (kIsWeb || !Platform.isAndroid) return;
+
+    await Future.wait([
+      HomeWidget.saveWidgetData<String>(keyFlipThemeId, config.theme.id),
+      HomeWidget.saveWidgetData<bool>(keyFlipUse24h, config.use24Hour),
+      HomeWidget.saveWidgetData<bool>(keyFlipShowDate, config.showDate),
+    ]);
+    await HomeWidget.updateWidget(
+      qualifiedAndroidName: qualifiedFlipClockAndroidName,
+    );
+  }
+
+  Future<void> requestPinFlipClockWidget() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    await HomeWidget.requestPinWidget(
+      qualifiedAndroidName: qualifiedFlipClockAndroidName,
+    );
+  }
+
+  Future<int> getInstalledFlipClockWidgetCount() async {
+    if (kIsWeb || !Platform.isAndroid) return 0;
+    try {
+      final installed = await HomeWidget.getInstalledWidgets();
+      return installed
+          .where((w) =>
+              w.androidClassName?.contains('XweetFlipClockWidgetProvider') ==
+              true)
+          .length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<bool> canScheduleExactAlarms() async {
+    if (kIsWeb || !Platform.isAndroid) return true;
+    try {
+      return await _utilsChannel.invokeMethod<bool>('canScheduleExactAlarms') ??
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<void> requestExactAlarmPermission() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _utilsChannel.invokeMethod<bool>('requestExactAlarmPermission');
+    } catch (_) {}
+  }
+
+  List<WallpaperModel> loadCatalogSnapshot() => _loadCatalogSnapshot();
 
   /// Cycles to the next wallpaper in the user's configured widget pool
   /// (All Wallpapers or Favorites Only) and refreshes the widget.
