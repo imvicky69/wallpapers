@@ -3,10 +3,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/models/app_remote_config.dart';
+import '../../../core/services/app_config_service.dart';
 import '../../../core/services/home_widget_service.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../core/services/wallpaper_setter_service.dart';
 import '../../../core/storage/app_cache_manager.dart';
+import '../../../core/widgets/app_update_dialog.dart';
 import '../../widgets/screens/clock_widget_studio_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -33,6 +36,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     buildNumber: '3',
     buildSignature: '',
   );
+  AppRemoteConfig? _remoteConfig;
+  AppUpdateStatus _updateStatus = AppUpdateStatus.none;
 
   @override
   void initState() {
@@ -110,6 +115,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {
       // Graceful fallback to default version info
     }
+
+    final cached = AppConfigService.instance.getCachedConfig();
+    final currentBuild = await AppConfigService.instance.getCurrentBuildNumber();
+    if (mounted && cached != null) {
+      setState(() {
+        _remoteConfig = cached;
+        _updateStatus = AppConfigService.instance.evaluateStatus(
+          cached,
+          currentBuild,
+        );
+      });
+    }
+
+    final checkResult = await AppConfigService.instance.checkDailyConfig();
+    if (mounted && checkResult.config != null) {
+      setState(() {
+        _remoteConfig = checkResult.config;
+        _updateStatus = checkResult.status;
+      });
+    }
+  }
+
+  void _openUpdateDetails() {
+    if (_remoteConfig == null) return;
+    StorageService.instance.triggerSelectionHaptic();
+    AppUpdateDialog.show(
+      context: context,
+      config: _remoteConfig!,
+      isForce: _updateStatus == AppUpdateStatus.force,
+    );
   }
 
   Future<void> _launchXweetWebsite() async {
@@ -248,74 +283,120 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
         children: [
           // Compact Brand Header Card
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceWhite,
+          Material(
+            color: AppColors.surfaceWhite,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.borderMuted),
-            ),
-            child: Row(
-              children: [
-                Hero(
-                  tag: 'xweet_brand_logo',
-                  child: Image.asset(
-                    'assets/xweet.png',
-                    height: 36,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Icon(
-                      Icons.wallpaper_rounded,
-                      size: 30,
-                      color: AppColors.carbon,
-                    ),
+              onTap: _updateStatus != AppUpdateStatus.none
+                  ? _openUpdateDetails
+                  : null,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: _updateStatus != AppUpdateStatus.none
+                        ? AppColors.carbon
+                        : AppColors.borderMuted,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Text(
-                        'XWEET',
-                        style: GoogleFonts.outfit(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                child: Row(
+                  children: [
+                    Hero(
+                      tag: 'xweet_brand_logo',
+                      child: Image.asset(
+                        'assets/xweet.png',
+                        height: 36,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.wallpaper_rounded,
+                          size: 30,
                           color: AppColors.carbon,
-                          letterSpacing: 0.4,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.signalLime,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.carbon, width: 1),
-                        ),
-                        child: Text(
-                          'WALLPAPERS',
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Text(
+                            'XWEET',
+                            style: GoogleFonts.outfit(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.carbon,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.signalLime,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: AppColors.carbon, width: 1),
+                            ),
+                            child: Text(
+                              'WALLPAPERS',
+                              style: GoogleFonts.outfit(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.carbon,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          versionDisplay,
                           style: GoogleFonts.outfit(
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.carbon,
-                            letterSpacing: 0.5,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.terrain,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                        if (_updateStatus != AppUpdateStatus.none &&
+                            _remoteConfig != null) ...[
+                          const SizedBox(height: 3),
+                          Container(
+                            key: const ValueKey('wp_settings_update_badge'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.signalLime,
+                              borderRadius: BorderRadius.circular(50),
+                              border: Border.all(
+                                color: AppColors.carbon,
+                                width: 0.9,
+                              ),
+                            ),
+                            child: Text(
+                              'UPDATE v${_remoteConfig!.update.latestVersion}',
+                              style: GoogleFonts.outfit(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.carbon,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                 ),
-                Text(
-                  versionDisplay,
-                  style: GoogleFonts.outfit(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.terrain,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
 

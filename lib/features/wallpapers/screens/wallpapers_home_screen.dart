@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:home_widget/home_widget.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/app_config_service.dart';
 import '../../../core/services/home_widget_service.dart';
+import '../../../core/widgets/app_update_dialog.dart';
 import '../../../core/widgets/xweet_app_header.dart';
 import '../../settings/screens/settings_screen.dart';
 import '../../widgets/screens/clock_widget_studio_screen.dart';
@@ -34,11 +37,43 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
   Map<String, int> _tagCounts = const {};
   StreamSubscription<Uri?>? _widgetClickSub;
   bool _isOpeningWidgetDeepLink = false;
+  String? _announcementMessage;
+  bool _announcementDismissed = false;
 
   @override
   void initState() {
     super.initState();
     _initWidgetDeepLinks();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkAppUpdate();
+    });
+  }
+
+  Future<void> _checkAppUpdate() async {
+    final result = await AppConfigService.instance.checkDailyConfig();
+    if (!mounted) return;
+
+    final config = result.config;
+    if (config != null &&
+        config.announcement.enabled &&
+        config.announcement.message.isNotEmpty) {
+      setState(() {
+        _announcementMessage = config.announcement.message;
+      });
+    }
+
+    if (result.shouldShowDialog && config != null) {
+      final isForce = result.status == AppUpdateStatus.force;
+      if (!isForce) {
+        await AppConfigService.instance.markUpdateDialogShownToday();
+      }
+      if (!mounted) return;
+      await AppUpdateDialog.show(
+        context: context,
+        config: config,
+        isForce: isForce,
+      );
+    }
   }
 
   @override
@@ -139,6 +174,64 @@ class _WallpapersHomeScreenState extends State<WallpapersHomeScreen> {
               onSettingsTap: _openSettings,
               onFavoritesTap: _openFavorites,
             ),
+
+            if (_announcementMessage != null && !_announcementDismissed)
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceWhite,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.carbon, width: 1.1),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: AppColors.signalLime,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.carbon,
+                          width: 0.9,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.campaign_rounded,
+                        size: 14,
+                        color: AppColors.carbon,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _announcementMessage!,
+                        style: GoogleFonts.outfit(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.carbon,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: AppColors.terrain,
+                      ),
+                      onPressed: () {
+                        setState(() {
+                          _announcementDismissed = true;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
 
             // 2. Dynamic, tactile category filter chips with live counts
             Padding(

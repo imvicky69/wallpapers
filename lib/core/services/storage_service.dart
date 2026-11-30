@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../constants/app_constants.dart';
 import '../../features/wallpapers/models/apple_pair_style_config.dart';
 
 class StorageService {
@@ -119,5 +120,27 @@ class StorageService {
   void triggerSelectionHaptic() {
     if (!hapticsEnabled) return;
     HapticFeedback.selectionClick();
+  }
+
+  // App Remote Config Cache (Once-a-day update check)
+  String? get appConfigLastCheckDate =>
+      _prefs.getString(AppConstants.keyAppConfigLastCheckDate);
+
+  Future<void> setAppConfigLastCheckDate(String dateStr) async {
+    await _prefs.setString(AppConstants.keyAppConfigLastCheckDate, dateStr);
+  }
+
+  String? get appConfigLastPromptDate =>
+      _prefs.getString(AppConstants.keyAppConfigLastPromptDate);
+
+  Future<void> setAppConfigLastPromptDate(String dateStr) async {
+    await _prefs.setString(AppConstants.keyAppConfigLastPromptDate, dateStr);
+  }
+
+  String? get appConfigCachedJson =>
+      _prefs.getString(AppConstants.keyAppConfigCachedJson);
+
+  Future<void> setAppConfigCachedJson(String rawJson) async {
+    await _prefs.setString(AppConstants.keyAppConfigCachedJson, rawJson);
   }
 }
